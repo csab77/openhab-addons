@@ -1,0 +1,10 @@
+Bridge modbus:tcp:zztcp "ZZ TCP (Demo)" [ host="127.0.0.1", port=5020, id=1 ] {
+    // old syntax and old type UIDs, as written before the split
+    Bridge zzdevice dev "ZZ Device legacy UID" [ ] {
+        Thing zzwallbox wb "ZZ Wallbox legacy UID" [ ]
+    }
+    // new binding ID
+    Bridge zzsplit:device:neu "ZZ Device new UID" [ ] {
+        Thing wallbox wbneu "ZZ Wallbox new UID" [ ]
+    }
+}

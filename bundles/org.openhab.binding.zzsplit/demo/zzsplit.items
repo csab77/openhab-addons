@@ -1,0 +1,2 @@
+Number ZZ_Device_Legacy  "ZZ Device legacy [%d]"  { channel="modbus:zzdevice:zztcp:dev:value" }
+Number ZZ_Wallbox_Legacy "ZZ Wallbox legacy [%d]" { channel="modbus:zzwallbox:zztcp:dev:wb:value" }

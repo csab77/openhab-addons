@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<thing:thing-descriptions bindingId="zzsplit"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:thing="https://openhab.org/schemas/thing-description/v1.0.0"
+	xsi:schemaLocation="https://openhab.org/schemas/thing-description/v1.0.0 https://openhab.org/schemas/thing-description-1.0.0.xsd">
+	<bridge-type id="device">
+		<supported-bridge-type-refs>
+			<bridge-type-ref id="tcp" bindingId="modbus"/>
+		</supported-bridge-type-refs>
+		<label>ZZ Device (Test)</label>
+		<channels>
+			<channel id="value" typeId="value"/>
+		</channels>
+	</bridge-type>
+	<thing-type id="wallbox">
+		<supported-bridge-type-refs>
+			<bridge-type-ref id="device"/>
+		</supported-bridge-type-refs>
+		<label>ZZ Wallbox (Test)</label>
+		<channels>
+			<channel id="value" typeId="value"/>
+		</channels>
+	</thing-type>
+	<channel-type id="value">
+		<item-type>Number</item-type>
+		<label>Value</label>
+	</channel-type>
+</thing:thing-descriptions>
