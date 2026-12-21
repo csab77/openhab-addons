@@ -18,8 +18,6 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -44,10 +42,11 @@ import org.slf4j.LoggerFactory;
 @NonNullByDefault
 public class BsbLanBridgeHandler extends PollingBridgeHandler<BsbLanApiParameterQueryResponseDTO> {
 
+    private static final Duration REGISTRATION_POLL_DELAY = Duration.ofSeconds(2);
+
     private final Logger logger = LoggerFactory.getLogger(BsbLanBridgeHandler.class);
     private final Set<BsbLanBaseThingHandler> things = new HashSet<>();
     private BsbLanBridgeConfiguration bridgeConfig = new BsbLanBridgeConfiguration();
-    private @Nullable ScheduledFuture<?> debouncedInit;
     private volatile @Nullable BsbLanApiParameterQueryResponseDTO cachedParameterQueryResponse;
 
     public BsbLanBridgeHandler(Bridge bridge) {
@@ -62,15 +61,9 @@ public class BsbLanBridgeHandler extends PollingBridgeHandler<BsbLanApiParameter
         this.things.add(parameter);
 
         // To avoid having to wait up to refreshInterval seconds until values are updated
-        // for the added thing, we trigger a debounced refresh to shorten the delay.
-        // Alternatively the thing itself could make an additional REST call
-        // on initialization but this would flood the device when lots of parameters are setup.
-
-        // use a local variable to avoid the build warning "Potential null pointer access"
-        ScheduledFuture<?> localDebouncedInit = debouncedInit;
-        if (localDebouncedInit == null || localDebouncedInit.isCancelled() || localDebouncedInit.isDone()) {
-            debouncedInit = scheduler.schedule((Runnable) this::pollNow, 2, TimeUnit.SECONDS);
-        }
+        // for the added thing, we request a poll within 2 seconds. Requests of things that are
+        // added in the meantime are merged, so the device is not flooded when lots of parameters are setup.
+        pollNow(REGISTRATION_POLL_DELAY);
     }
 
     @Override
@@ -93,11 +86,6 @@ public class BsbLanBridgeHandler extends PollingBridgeHandler<BsbLanApiParameter
 
     @Override
     protected void disposePolling() {
-        // use a local variable to avoid the build warning "Potential null pointer access"
-        ScheduledFuture<?> localDebouncedInit = debouncedInit;
-        if (localDebouncedInit != null) {
-            localDebouncedInit.cancel(true);
-        }
         things.clear();
     }
 
@@ -123,11 +111,15 @@ public class BsbLanBridgeHandler extends PollingBridgeHandler<BsbLanApiParameter
         // InetAddress.isReachable(...) check returned false on RPi although the device is reachable (worked on
         // Windows). Therefore we check status depending on the response.
         if (response == null) {
-            cachedParameterQueryResponse = null;
             throw new IOException(
                     "Did not receive a response from BSB-LAN device. Check your configuration and if device is online.");
         }
         return response;
+    }
+
+    @Override
+    protected void onPollFailed(Exception cause) {
+        cachedParameterQueryResponse = null;
     }
 
     @Override

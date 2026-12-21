@@ -118,10 +118,16 @@ public class BenqProjectorHandler extends PollingThingHandler<Map<String, State>
                     }
                 }
             } catch (BenqProjectorException e) {
-                closeConnection();
                 throw new IOException(e.getMessage(), e);
             }
             return states;
+        }
+    }
+
+    @Override
+    protected void onPollFailed(Exception cause) {
+        synchronized (sequenceLock) {
+            closeConnection();
         }
     }
 
