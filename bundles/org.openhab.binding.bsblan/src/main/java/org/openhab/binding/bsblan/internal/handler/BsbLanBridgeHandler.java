@@ -14,6 +14,8 @@ package org.openhab.binding.bsblan.internal.handler;
 
 import static org.openhab.binding.bsblan.internal.BsbLanBindingConstants.*;
 
+import java.io.IOException;
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ScheduledFuture;
@@ -25,11 +27,10 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.bsblan.internal.api.BsbLanApiCaller;
 import org.openhab.binding.bsblan.internal.api.dto.BsbLanApiParameterQueryResponseDTO;
 import org.openhab.binding.bsblan.internal.configuration.BsbLanBridgeConfiguration;
+import org.openhab.core.i18n.ConfigurationException;
 import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.ChannelUID;
-import org.openhab.core.thing.ThingStatus;
-import org.openhab.core.thing.ThingStatusDetail;
-import org.openhab.core.thing.binding.BaseBridgeHandler;
+import org.openhab.core.thing.binding.PollingBridgeHandler;
 import org.openhab.core.types.Command;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,16 +39,16 @@ import org.slf4j.LoggerFactory;
  * Bridge for BSB-LAN devices.
  *
  * @author Peter Schraffl - Initial contribution
+ * @author Christian Schreiner - Use PollingBridgeHandler
  */
 @NonNullByDefault
-public class BsbLanBridgeHandler extends BaseBridgeHandler {
+public class BsbLanBridgeHandler extends PollingBridgeHandler<BsbLanApiParameterQueryResponseDTO> {
 
     private final Logger logger = LoggerFactory.getLogger(BsbLanBridgeHandler.class);
     private final Set<BsbLanBaseThingHandler> things = new HashSet<>();
     private BsbLanBridgeConfiguration bridgeConfig = new BsbLanBridgeConfiguration();
-    private @Nullable ScheduledFuture<?> refreshJob;
     private @Nullable ScheduledFuture<?> debouncedInit;
-    private @Nullable BsbLanApiParameterQueryResponseDTO cachedParameterQueryResponse;
+    private volatile @Nullable BsbLanApiParameterQueryResponseDTO cachedParameterQueryResponse;
 
     public BsbLanBridgeHandler(Bridge bridge) {
         super(bridge);
@@ -68,39 +69,30 @@ public class BsbLanBridgeHandler extends BaseBridgeHandler {
         // use a local variable to avoid the build warning "Potential null pointer access"
         ScheduledFuture<?> localDebouncedInit = debouncedInit;
         if (localDebouncedInit == null || localDebouncedInit.isCancelled() || localDebouncedInit.isDone()) {
-            debouncedInit = scheduler.schedule(this::doRefresh, 2, TimeUnit.SECONDS);
+            debouncedInit = scheduler.schedule((Runnable) this::pollNow, 2, TimeUnit.SECONDS);
         }
     }
 
     @Override
-    public void initialize() {
+    protected void initializePolling() throws ConfigurationException {
         bridgeConfig = getConfigAs(BsbLanBridgeConfiguration.class);
 
-        // validate 'host' configuration
-        String host = bridgeConfig.host;
-        if (host.isBlank()) {
-            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "Parameter 'host' is mandatory and must be configured");
-            return;
+        if (bridgeConfig.host.isBlank()) {
+            throw new ConfigurationException("Parameter 'host' is mandatory and must be configured");
         }
-
-        // validate 'refreshInterval' configuration
         if (bridgeConfig.refreshInterval < MIN_REFRESH_INTERVAL) {
-            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
+            throw new ConfigurationException(
                     String.format("Parameter 'refreshInterval' must be at least %d seconds", MIN_REFRESH_INTERVAL));
-            return;
         }
-
-        // all checks succeeded, start refreshing
-        startAutomaticRefresh(bridgeConfig);
     }
 
     @Override
-    public void dispose() {
-        // use a local variable to avoid the build warning "Potential null pointer access"
-        ScheduledFuture<?> localRefreshJob = refreshJob;
-        if (localRefreshJob != null) {
-            localRefreshJob.cancel(true);
-        }
+    protected Duration getRefreshInterval() {
+        return Duration.ofSeconds(bridgeConfig.refreshInterval);
+    }
+
+    @Override
+    protected void disposePolling() {
         // use a local variable to avoid the build warning "Potential null pointer access"
         ScheduledFuture<?> localDebouncedInit = debouncedInit;
         if (localDebouncedInit != null) {
@@ -117,45 +109,32 @@ public class BsbLanBridgeHandler extends BaseBridgeHandler {
         return bridgeConfig;
     }
 
-    private void doRefresh() {
+    @Override
+    protected BsbLanApiParameterQueryResponseDTO poll() throws IOException {
         logger.trace("Refreshing parameter values");
 
-        BsbLanApiCaller apiCaller = new BsbLanApiCaller(bridgeConfig);
-
-        // refresh all parameters
         Set<Integer> parameterIds = things.stream() //
                 .filter(thing -> thing instanceof BsbLanParameterHandler) //
                 .map(thing -> (BsbLanParameterHandler) thing) //
                 .map(thing -> thing.getParameterId()) //
                 .collect(Collectors.toSet());
 
-        cachedParameterQueryResponse = apiCaller.queryParameters(parameterIds);
-
+        BsbLanApiParameterQueryResponseDTO response = new BsbLanApiCaller(bridgeConfig).queryParameters(parameterIds);
         // InetAddress.isReachable(...) check returned false on RPi although the device is reachable (worked on
-        // Windows).
-        // Therefore we check status depending on the response.
-        if (cachedParameterQueryResponse == null) {
-            updateStatus(ThingStatusDetail.OFFLINE.COMMUNICATION_ERROR,
+        // Windows). Therefore we check status depending on the response.
+        if (response == null) {
+            cachedParameterQueryResponse = null;
+            throw new IOException(
                     "Did not receive a response from BSB-LAN device. Check your configuration and if device is online.");
-            // continue processing, so things can go to OFFLINE too
-        } else {
-            // response received, tread device as reachable, refresh state now
-            updateStatus(ThingStatus.ONLINE);
         }
-
-        for (BsbLanBaseThingHandler parameter : things) {
-            parameter.refresh(bridgeConfig);
-        }
+        return response;
     }
 
-    /**
-     * Start the job refreshing the data
-     */
-    private void startAutomaticRefresh(BsbLanBridgeConfiguration config) {
-        // use a local variable to avoid the build warning "Potential null pointer access"
-        ScheduledFuture<?> localRefreshJob = refreshJob;
-        if (localRefreshJob == null || localRefreshJob.isCancelled()) {
-            refreshJob = scheduler.scheduleWithFixedDelay(this::doRefresh, 0, config.refreshInterval, TimeUnit.SECONDS);
+    @Override
+    protected void updateChannels(BsbLanApiParameterQueryResponseDTO data) {
+        cachedParameterQueryResponse = data;
+        for (BsbLanBaseThingHandler parameter : things) {
+            parameter.refresh(bridgeConfig);
         }
     }
 }
