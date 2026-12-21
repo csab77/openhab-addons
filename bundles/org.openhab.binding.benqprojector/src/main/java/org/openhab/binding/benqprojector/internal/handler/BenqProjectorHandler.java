@@ -14,16 +14,18 @@ package org.openhab.binding.benqprojector.internal.handler;
 
 import static org.openhab.binding.benqprojector.internal.BenqProjectorBindingConstants.*;
 
+import java.io.IOException;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
-import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.benqprojector.internal.BenqProjectorCommandException;
 import org.openhab.binding.benqprojector.internal.BenqProjectorDevice;
 import org.openhab.binding.benqprojector.internal.BenqProjectorException;
 import org.openhab.binding.benqprojector.internal.configuration.BenqProjectorConfiguration;
+import org.openhab.core.i18n.ConfigurationException;
 import org.openhab.core.io.transport.serial.SerialPortManager;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
@@ -31,9 +33,7 @@ import org.openhab.core.library.types.StringType;
 import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
-import org.openhab.core.thing.ThingStatus;
-import org.openhab.core.thing.ThingStatusDetail;
-import org.openhab.core.thing.binding.BaseThingHandler;
+import org.openhab.core.thing.binding.PollingThingHandler;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.State;
@@ -48,16 +48,16 @@ import org.slf4j.LoggerFactory;
  * Based on 'epsonprojector' originally by Pauli Anttila and Yannick Schaus
  *
  * @author Michael Lobstein - Initial contribution
+ * @author Christian Schreiner - Use PollingThingHandler
  */
 @NonNullByDefault
-public class BenqProjectorHandler extends BaseThingHandler {
+public class BenqProjectorHandler extends PollingThingHandler<Map<String, State>> {
     private static final int DEFAULT_POLLING_INTERVAL_SEC = 10;
 
     private final Logger logger = LoggerFactory.getLogger(BenqProjectorHandler.class);
     private final SerialPortManager serialPortManager;
     private final Object sequenceLock = new Object();
 
-    private @Nullable ScheduledFuture<?> pollingJob;
     private Optional<BenqProjectorDevice> device = Optional.empty();
 
     private boolean isPowerOn = false;
@@ -70,20 +70,17 @@ public class BenqProjectorHandler extends BaseThingHandler {
 
     @Override
     public void handleCommand(ChannelUID channelUID, Command command) {
-        synchronized (sequenceLock) {
-            if (command instanceof RefreshType) {
-                final Channel channel = this.thing.getChannel(channelUID);
-                if (channel != null && getThing().getStatus() == ThingStatus.ONLINE) {
-                    updateChannelState(channel);
-                }
-            } else {
+        if (command instanceof RefreshType) {
+            pollNow();
+        } else {
+            synchronized (sequenceLock) {
                 sendDataToDevice(channelUID.getId(), command);
             }
         }
     }
 
     @Override
-    public void initialize() {
+    protected void initializePolling() throws ConfigurationException {
         final BenqProjectorConfiguration config = getConfigAs(BenqProjectorConfiguration.class);
 
         if (THING_TYPE_PROJECTOR_SERIAL.equals(thing.getThingTypeUID())) {
@@ -91,75 +88,53 @@ public class BenqProjectorHandler extends BaseThingHandler {
         } else if (THING_TYPE_PROJECTOR_TCP.equals(thing.getThingTypeUID())) {
             device = Optional.of(new BenqProjectorDevice(config));
         } else {
-            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR);
-            return;
+            throw new ConfigurationException("Unsupported thing type " + thing.getThingTypeUID());
         }
 
         pollingInterval = config.pollingInterval;
-        updateStatus(ThingStatus.UNKNOWN);
-        schedulePollingJob();
     }
 
-    /**
-     * Schedule the polling job
-     */
-    private void schedulePollingJob() {
-        cancelPollingJob();
+    @Override
+    protected Duration getRefreshInterval() {
+        return Duration.ofSeconds((pollingInterval > 0) ? pollingInterval : DEFAULT_POLLING_INTERVAL_SEC);
+    }
 
-        pollingJob = scheduler.scheduleWithFixedDelay(() -> {
-            synchronized (sequenceLock) {
+    @Override
+    protected void disposePolling() {
+        closeConnection();
+    }
+
+    @Override
+    protected Map<String, State> poll() throws IOException {
+        synchronized (sequenceLock) {
+            Map<String, State> states = new LinkedHashMap<>();
+            try {
                 for (Channel channel : this.thing.getChannels()) {
+                    String channelId = channel.getUID().getId();
                     // only query power when projector is off
-                    if (isPowerOn || CHANNEL_TYPE_POWER.equals(channel.getUID().getId())) {
-                        updateChannelState(channel);
+                    boolean isPowerChannel = CHANNEL_TYPE_POWER.equals(channelId);
+                    if ((isPowerOn || isPowerChannel) && (isPowerChannel || isLinked(channel.getUID()))) {
+                        states.put(channelId, queryDataFromDevice(channelId));
                     }
                 }
+            } catch (BenqProjectorException e) {
+                closeConnection();
+                throw new IOException(e.getMessage(), e);
             }
-        }, 0, (pollingInterval > 0) ? pollingInterval : DEFAULT_POLLING_INTERVAL_SEC, TimeUnit.SECONDS);
-    }
-
-    /**
-     * Cancel the polling job
-     */
-    private void cancelPollingJob() {
-        final ScheduledFuture<?> pollingJob = this.pollingJob;
-        if (pollingJob != null) {
-            pollingJob.cancel(true);
-            this.pollingJob = null;
+            return states;
         }
     }
 
     @Override
-    public void dispose() {
-        cancelPollingJob();
-        closeConnection();
-        super.dispose();
+    protected void updateChannels(Map<String, State> states) {
+        states.forEach((channelId, state) -> {
+            if (isLinked(channelId)) {
+                updateState(channelId, state);
+            }
+        });
     }
 
-    private void updateChannelState(Channel channel) {
-        try {
-            if (!isLinked(channel.getUID()) && !CHANNEL_TYPE_POWER.equals(channel.getUID().getId())) {
-                return;
-            }
-
-            final State state = queryDataFromDevice(channel.getUID().getId());
-
-            if (state != null) {
-                if (isLinked(channel.getUID())) {
-                    updateState(channel.getUID(), state);
-                }
-                // the first valid response will cause the thing to go ONLINE
-                if (state != UnDefType.UNDEF) {
-                    updateStatus(ThingStatus.ONLINE);
-                }
-            }
-        } catch (IllegalArgumentException e) {
-            logger.warn("Unknown channel {}, exception: {}", channel.getUID().getId(), e.getMessage());
-        }
-    }
-
-    @Nullable
-    private State queryDataFromDevice(String commandType) {
+    private State queryDataFromDevice(String commandType) throws BenqProjectorException {
         final BenqProjectorDevice remoteController = device.get();
 
         try {
@@ -193,10 +168,6 @@ public class BenqProjectorHandler extends BaseThingHandler {
         } catch (BenqProjectorCommandException e) {
             logger.debug("Error executing command '{}', {}", commandType, e.getMessage());
             return UnDefType.UNDEF;
-        } catch (BenqProjectorException e) {
-            logger.debug("Couldn't execute command '{}', {}", commandType, e.getMessage());
-            closeConnection();
-            return null;
         }
 
         return UnDefType.UNDEF;
@@ -252,6 +223,8 @@ public class BenqProjectorHandler extends BaseThingHandler {
         } catch (BenqProjectorException e) {
             logger.warn("Couldn't execute command '{}', {}", commandType, e.getMessage());
             closeConnection();
+            // let the next poll reconnect and report the status
+            pollNow();
         }
     }
 
@@ -260,7 +233,6 @@ public class BenqProjectorHandler extends BaseThingHandler {
             try {
                 logger.debug("Closing connection to device '{}'", this.thing.getUID());
                 device.get().disconnect();
-                updateStatus(ThingStatus.OFFLINE);
             } catch (BenqProjectorException e) {
                 logger.debug("Error occurred when closing connection to device '{}'", this.thing.getUID(), e);
             }
