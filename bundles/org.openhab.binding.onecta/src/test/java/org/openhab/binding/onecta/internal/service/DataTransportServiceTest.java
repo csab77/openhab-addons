@@ -13,14 +13,17 @@
 package org.openhab.binding.onecta.internal.service;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +59,8 @@ public class DataTransportServiceTest {
     private static final String BOTH_DIRECTIONS = "5e41c4af-a5b8-4175-ac76-a1b2c3d4e5f6";
     private static final String HEAT_PUMP = "c9cd8376-a32d-423b-acff-a1b2c3d4e5f6";
 
+    private static final Duration SETTLING_TIME = Duration.ofSeconds(15);
+
     private DataTransportService dataTransportService;
     private String jsonString;
     private static JsonArray rawData = new JsonArray();
@@ -70,17 +75,22 @@ public class DataTransportServiceTest {
                 StandardCharsets.UTF_8);
         rawData = JsonParser.parseString(jsonString).getAsJsonArray();
         onectaData = new Units(List.of(new Gson().fromJson(jsonString, Unit[].class)));
+        lenient().doAnswer(invocation -> {
+            Consumer<Unit> change = invocation.getArgument(2);
+            change.accept(onectaData.findById(invocation.getArgument(0)));
+            return null;
+        }).when(onectaConnectionClientMock).applyAcceptedChange(any(), eq(SETTLING_TIME), any());
     }
 
     @Test
     public void firstClimateControlTest() {
         final String unitId = "1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6";
-        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL,
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL, SETTLING_TIME,
                 () -> onectaConnectionClientMock);
 
         when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
-        dataTransportService.refreshUnit(false);
+        dataTransportService.refreshUnit();
 
         assertEquals(true, dataTransportService.isAvailable());
         assertEquals(Enums.OperationMode.COLD, dataTransportService.getCurrentOperationMode());
@@ -91,7 +101,7 @@ public class DataTransportServiceTest {
         assertEquals("off", dataTransportService.getPowerOnOff());
         assertEquals("off", dataTransportService.getPowerfulModeOnOff());
         assertEquals("off", dataTransportService.getEconoMode());
-        assertEquals("Kantoor Jeanette", dataTransportService.getUnitName());
+        assertEquals("Kantoor", dataTransportService.getUnitName());
         assertEquals((float) 20.0, dataTransportService.getCurrentTemperatureSet());
         assertEquals((float) 18.0, dataTransportService.getCurrentTemperatureSetMin());
         assertEquals((float) 32.0, dataTransportService.getCurrentTemperatureSetMax());
@@ -128,11 +138,11 @@ public class DataTransportServiceTest {
     @Test
     public void secondClimateControlTest() {
         final String unitId = "5e41c4af-a5b8-4175-ac76-a1b2c3d4e5f6";
-        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL,
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL, SETTLING_TIME,
                 () -> onectaConnectionClientMock);
         when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
-        dataTransportService.refreshUnit(false);
+        dataTransportService.refreshUnit();
 
         assertEquals(Enums.FanSpeed.LEVEL_5, dataTransportService.getCurrentFanspeed());
         assertEquals(Enums.FanMovementHor.SWING, dataTransportService.getCurrentFanDirectionHor());
@@ -143,12 +153,12 @@ public class DataTransportServiceTest {
     @Test
     public void firstGatewayControlTest() {
         final String unitId = "1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6";
-        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.GATEWAY,
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.GATEWAY, SETTLING_TIME,
                 () -> onectaConnectionClientMock);
 
         when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
-        dataTransportService.refreshUnit(false);
+        dataTransportService.refreshUnit();
 
         assertEquals(true, dataTransportService.getDaylightSavingTimeEnabled());
         assertEquals("1_24_0", dataTransportService.getFirmwareVersion());
@@ -162,7 +172,7 @@ public class DataTransportServiceTest {
         assertEquals("0000000001234567", dataTransportService.getSerialNumber());
         assertEquals("DaikinAP33905", dataTransportService.getSsid());
         assertEquals("Europe/Amsterdam", dataTransportService.getTimeZone());
-        assertEquals("Goliath", dataTransportService.getWifiConnectionSsid());
+        assertEquals("HomeWifi", dataTransportService.getWifiConnectionSsid());
         assertEquals(-51, dataTransportService.getWifiConnectionStrength());
         assertEquals("BRP069C4x", dataTransportService.getModelInfo());
     }
@@ -170,11 +180,11 @@ public class DataTransportServiceTest {
     @Test
     public void hotWaterTankCLIMATECONTROLTest() {
         final String unitId = "c9cd8376-a32d-423b-acff-a1b2c3d4e5f6";
-        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.WATERTANK,
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.WATERTANK, SETTLING_TIME,
                 () -> onectaConnectionClientMock);
         when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
-        dataTransportService.refreshUnit(false);
+        dataTransportService.refreshUnit();
 
         assertEquals((float) 50.0, dataTransportService.getCurrentTankTemperatureSet());
         assertEquals((float) 30.0, dataTransportService.getCurrentTankTemperatureSetMin());
@@ -197,10 +207,10 @@ public class DataTransportServiceTest {
         assertEquals(null, dataTransportService.getHolidayMode());
 
         dataTransportService = new DataTransportService("c9cd8376-a32d-423b-acff-a1b2c3d4e5f6",
-                Enums.ManagementPoint.CLIMATECONTROL, () -> onectaConnectionClientMock);
+                Enums.ManagementPoint.CLIMATECONTROL, SETTLING_TIME, () -> onectaConnectionClientMock);
         when(onectaConnectionClientMock.getUnit("c9cd8376-a32d-423b-acff-a1b2c3d4e5f6"))
                 .thenReturn(onectaData.findById("c9cd8376-a32d-423b-acff-a1b2c3d4e5f6"));
-        dataTransportService.refreshUnit(false);
+        dataTransportService.refreshUnit();
 
         assertEquals(null, dataTransportService.getCurrentTankTemperatureSetStep());
         assertEquals((float) 10.0, dataTransportService.getLeavingWaterTemperature());
@@ -218,10 +228,11 @@ public class DataTransportServiceTest {
         final String unitId = "1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6";
         final Enums.ManagementPoint managementPoint = Enums.ManagementPoint.CLIMATECONTROL;
 
-        dataTransportService = new DataTransportService(unitId, managementPoint, () -> onectaConnectionClientMock);
+        dataTransportService = new DataTransportService(unitId, managementPoint, SETTLING_TIME,
+                () -> onectaConnectionClientMock);
         when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
-        dataTransportService.refreshUnit(false);
+        dataTransportService.refreshUnit();
 
         dataTransportService.setCurrentOperationMode(Enums.OperationMode.AUTO);
         verify(onectaConnectionClientMock).setCurrentOperationMode(unitId, managementPoint.getValue(),
@@ -254,10 +265,11 @@ public class DataTransportServiceTest {
         final String unitId = "c9cd8376-a32d-423b-acff-a1b2c3d4e5f6";
         final Enums.ManagementPoint managementPoint = Enums.ManagementPoint.WATERTANK;
 
-        dataTransportService = new DataTransportService(unitId, managementPoint, () -> onectaConnectionClientMock);
+        dataTransportService = new DataTransportService(unitId, managementPoint, SETTLING_TIME,
+                () -> onectaConnectionClientMock);
         when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
-        dataTransportService.refreshUnit(false);
+        dataTransportService.refreshUnit();
 
         dataTransportService.setCurrentTankTemperatureSet(45f);
         verify(onectaConnectionClientMock).setCurrentTemperatureHotWaterSet(unitId, "2", Enums.OperationMode.HEAT, 45f);
@@ -269,7 +281,9 @@ public class DataTransportServiceTest {
         // the tank has no leaving water
         assertThrows(DaikinCommandRejectedException.class,
                 () -> dataTransportService.setSetpointLeavingWaterTemperature(45f));
-        verifyNoMoreInteractions(onectaConnectionClientMock);
+        verify(onectaConnectionClientMock, times(1)).setCurrentTemperatureHotWaterSet(any(), any(), any(), anyFloat());
+        verify(onectaConnectionClientMock, never()).setSetpointLeavingWaterTemperature(any(), any(), any(), anyFloat());
+        assertEquals(45f, dataTransportService.getCurrentTankTemperatureSet());
     }
 
     @Test
@@ -282,6 +296,8 @@ public class DataTransportServiceTest {
         verify(onectaConnectionClientMock).setSetpointLeavingWaterTemperature(HEAT_PUMP, "1", Enums.OperationMode.COLD,
                 12f);
         verify(onectaConnectionClientMock).setSetpointLeavingWaterOffset(HEAT_PUMP, "1", Enums.OperationMode.COLD, -3f);
+        assertEquals(12f, dataTransportService.getSetpointLeavingWaterTemperature());
+        assertEquals(-3f, dataTransportService.getSetpointLeavingWaterOffset());
     }
 
     @ParameterizedTest
@@ -315,7 +331,7 @@ public class DataTransportServiceTest {
 
         verify(onectaConnectionClientMock).setCurrentFanDirectionVer(VERTICAL_ONLY, "climateControl",
                 Enums.OperationMode.COLD, Enums.FanMovementVer.SWING);
-        verifyNoMoreInteractions(onectaConnectionClientMock);
+        verify(onectaConnectionClientMock, never()).setCurrentFanDirectionHor(any(), any(), any(), any());
     }
 
     @ParameterizedTest
@@ -363,10 +379,10 @@ public class DataTransportServiceTest {
         }
         Unit unitWithoutOperationMode = Objects.requireNonNull(new Gson().fromJson(unitJson, Unit.class));
 
-        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL,
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL, SETTLING_TIME,
                 () -> onectaConnectionClientMock);
         when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(unitWithoutOperationMode);
-        dataTransportService.refreshUnit(false);
+        dataTransportService.refreshUnit();
 
         assertEquals(true, dataTransportService.isAvailable());
         assertNull(dataTransportService.getCurrentOperationMode());
@@ -376,16 +392,16 @@ public class DataTransportServiceTest {
         assertNull(dataTransportService.getCurrentTemperatureSetStep());
         assertDoesNotThrow(() -> dataTransportService.getCurrentFanspeed());
         assertEquals((float) 24.0, dataTransportService.getIndoorTemperature());
-        assertEquals("Kantoor Jeanette", dataTransportService.getUnitName());
+        assertEquals("Kantoor", dataTransportService.getUnitName());
     }
 
     @Test
     public void climateControlWithoutFanControlTest() {
         final String unitId = "c9cd8376-a32d-423b-acff-a1b2c3d4e5f6";
-        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL,
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL, SETTLING_TIME,
                 () -> onectaConnectionClientMock);
         when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
-        dataTransportService.refreshUnit(false);
+        dataTransportService.refreshUnit();
 
         assertNull(dataTransportService.getCurrentFanDirectionHor());
         assertNull(dataTransportService.getCurrentFanDirectionVer());
@@ -395,16 +411,16 @@ public class DataTransportServiceTest {
     @Test
     public void unitIsNotAvailableWithoutBridge() {
         dataTransportService = new DataTransportService("1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6",
-                Enums.ManagementPoint.CLIMATECONTROL, () -> null);
+                Enums.ManagementPoint.CLIMATECONTROL, SETTLING_TIME, () -> null);
 
-        dataTransportService.refreshUnit(false);
+        dataTransportService.refreshUnit();
 
         assertFalse(dataTransportService.isAvailable());
     }
 
     @Test
     public void commandsNeedTheDataOfTheUnit() {
-        dataTransportService = new DataTransportService("unit", Enums.ManagementPoint.CLIMATECONTROL,
+        dataTransportService = new DataTransportService("unit", Enums.ManagementPoint.CLIMATECONTROL, SETTLING_TIME,
                 () -> onectaConnectionClientMock);
 
         assertThrows(DaikinCommandRejectedException.class, () -> dataTransportService.setPowerOnOff(Enums.OnOff.ON));
@@ -445,15 +461,16 @@ public class DataTransportServiceTest {
 
     private void useReportedUnit(String unitId) {
         when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
-        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL,
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL, SETTLING_TIME,
                 () -> onectaConnectionClientMock);
-        dataTransportService.refreshUnit(false);
+        dataTransportService.refreshUnit();
     }
 
     private void useUnit(String json, Enums.ManagementPoint managementPoint) {
         when(onectaConnectionClientMock.getUnit("unit"))
                 .thenReturn(Objects.requireNonNull(new Gson().fromJson(json, Unit.class)));
-        dataTransportService = new DataTransportService("unit", managementPoint, () -> onectaConnectionClientMock);
-        dataTransportService.refreshUnit(false);
+        dataTransportService = new DataTransportService("unit", managementPoint, SETTLING_TIME,
+                () -> onectaConnectionClientMock);
+        dataTransportService.refreshUnit();
     }
 }

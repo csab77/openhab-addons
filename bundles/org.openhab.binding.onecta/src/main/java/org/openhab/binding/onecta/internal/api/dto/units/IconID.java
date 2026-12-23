@@ -31,6 +31,10 @@ public class IconID {
         return value;
     }
 
+    public void setValue(Float value) {
+        this.value = value;
+    }
+
     public Float getMaxValue() {
         return maxValue;
     }

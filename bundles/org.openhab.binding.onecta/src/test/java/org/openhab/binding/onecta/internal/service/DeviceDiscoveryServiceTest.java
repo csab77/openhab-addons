@@ -134,7 +134,7 @@ public class DeviceDiscoveryServiceTest {
         DiscoveryResult result = discoveredResults()
                 .get(new ThingUID(THING_TYPE_CLIMATECONTROL, BRIDGE_UID, REGULAR_UNIT));
         assertNotNull(result);
-        assertEquals("Daikin Onecta climateControl Slaapkamer J & A", result.getLabel());
+        assertEquals("Daikin Onecta climateControl Slaapkamer & Bad", result.getLabel());
     }
 
     @Test
@@ -149,7 +149,7 @@ public class DeviceDiscoveryServiceTest {
         assertEquals(CONFIG_PAR_UNITID, result.getRepresentationProperty());
         assertEquals(Map.of(CONFIG_PAR_UNITID, REGULAR_UNIT), result.getProperties());
         assertEquals(BRIDGE_UID, result.getBridgeUID());
-        verify(bridgeMock).setProperty(REGULAR_UNIT, "Slaapkamer J & A (gateway, climate-control)");
+        verify(bridgeMock).setProperty(REGULAR_UNIT, "Slaapkamer & Bad (gateway, climate-control)");
     }
 
     @Test

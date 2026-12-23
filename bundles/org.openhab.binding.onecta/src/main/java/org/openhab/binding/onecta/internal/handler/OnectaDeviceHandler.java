@@ -62,49 +62,19 @@ public class OnectaDeviceHandler extends AbstractOnectaHandler {
     }
 
     @Override
-    protected boolean isOperationModeChanging() {
-        return !channelsRefreshDelay.isDelayPassed(CHANNEL_AC_OPERATIONMODE);
-    }
-
-    @Override
     protected void readStates(DataTransportService data, BiConsumer<String, State> consumer) {
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_POWER)) {
-            consumer.accept(CHANNEL_AC_POWER, onOffType(data.getPowerOnOff()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_POWERFULMODE)) {
-            consumer.accept(CHANNEL_AC_POWERFULMODE, onOffType(data.getPowerfulModeOnOff()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_OPERATIONMODE)) {
-            consumer.accept(CHANNEL_AC_OPERATIONMODE, stringType(data.getCurrentOperationMode()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_TEMP)) {
-            consumer.accept(CHANNEL_AC_TEMP, temperature(data.getCurrentTemperatureSet()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_SETPOINT_LEAVINGWATER_OFFSET)) {
-            consumer.accept(CHANNEL_AC_SETPOINT_LEAVINGWATER_OFFSET, temperature(data.getSetpointLeavingWaterOffset()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_SETPOINT_LEAVINGWATER_TEMP)) {
-            consumer.accept(CHANNEL_AC_SETPOINT_LEAVINGWATER_TEMP,
-                    temperature(data.getSetpointLeavingWaterTemperature()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANSPEED)) {
-            consumer.accept(CHANNEL_AC_FANSPEED, stringType(data.getCurrentFanspeed()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANMOVEMENT)) {
-            consumer.accept(CHANNEL_AC_FANMOVEMENT, stringType(data.getCurrentFanDirection()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANMOVEMENT_HOR)) {
-            consumer.accept(CHANNEL_AC_FANMOVEMENT_HOR, stringType(data.getCurrentFanDirectionHor()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANMOVEMENT_VER)) {
-            consumer.accept(CHANNEL_AC_FANMOVEMENT_VER, stringType(data.getCurrentFanDirectionVer()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_ECONOMODE)) {
-            consumer.accept(CHANNEL_AC_ECONOMODE, onOffType(data.getEconoMode()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_STREAMER)) {
-            consumer.accept(CHANNEL_AC_STREAMER, onOffType(data.getStreamerMode()));
-        }
+        consumer.accept(CHANNEL_AC_POWER, onOffType(data.getPowerOnOff()));
+        consumer.accept(CHANNEL_AC_POWERFULMODE, onOffType(data.getPowerfulModeOnOff()));
+        consumer.accept(CHANNEL_AC_OPERATIONMODE, stringType(data.getCurrentOperationMode()));
+        consumer.accept(CHANNEL_AC_TEMP, temperature(data.getCurrentTemperatureSet()));
+        consumer.accept(CHANNEL_AC_SETPOINT_LEAVINGWATER_OFFSET, temperature(data.getSetpointLeavingWaterOffset()));
+        consumer.accept(CHANNEL_AC_SETPOINT_LEAVINGWATER_TEMP, temperature(data.getSetpointLeavingWaterTemperature()));
+        consumer.accept(CHANNEL_AC_FANSPEED, stringType(data.getCurrentFanspeed()));
+        consumer.accept(CHANNEL_AC_FANMOVEMENT, stringType(data.getCurrentFanDirection()));
+        consumer.accept(CHANNEL_AC_FANMOVEMENT_HOR, stringType(data.getCurrentFanDirectionHor()));
+        consumer.accept(CHANNEL_AC_FANMOVEMENT_VER, stringType(data.getCurrentFanDirectionVer()));
+        consumer.accept(CHANNEL_AC_ECONOMODE, onOffType(data.getEconoMode()));
+        consumer.accept(CHANNEL_AC_STREAMER, onOffType(data.getStreamerMode()));
 
         consumer.accept(CHANNEL_AC_TEMPMIN, temperature(data.getCurrentTemperatureSetMin()));
         consumer.accept(CHANNEL_AC_TEMPMAX, temperature(data.getCurrentTemperatureSetMax()));
@@ -116,12 +86,12 @@ public class OnectaDeviceHandler extends AbstractOnectaHandler {
         consumer.accept(CHANNEL_AC_HOLIDAYMODE, onOffType(data.getHolidayMode()));
         consumer.accept(CHANNEL_AC_TIMESTAMP, dateTimeType(data.getTimeStamp()));
 
-        readConsumption(consumer, CHANNEL_AC_ENERGY_COOLING_DAY, data.getConsumptionCoolingDay());
-        readConsumption(consumer, CHANNEL_AC_ENERGY_COOLING_WEEK, data.getConsumptionCoolingWeek());
-        readConsumption(consumer, CHANNEL_AC_ENERGY_COOLING_MONTH, data.getConsumptionCoolingMonth());
-        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_DAY, data.getConsumptionHeatingDay());
-        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_WEEK, data.getConsumptionHeatingWeek());
-        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_MONTH, data.getConsumptionHeatingMonth());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_COOLING_DAY, PERIODS, data.getConsumptionCoolingDay());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_COOLING_WEEK, DAYS, data.getConsumptionCoolingWeek());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_COOLING_MONTH, MONTHS, data.getConsumptionCoolingMonth());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_DAY, PERIODS, data.getConsumptionHeatingDay());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_WEEK, DAYS, data.getConsumptionHeatingWeek());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_MONTH, MONTHS, data.getConsumptionHeatingMonth());
 
         // calculate current day and year energy consumption
         consumer.accept(CHANNEL_AC_ENERGY_HEATING_CURRENT_DAY,

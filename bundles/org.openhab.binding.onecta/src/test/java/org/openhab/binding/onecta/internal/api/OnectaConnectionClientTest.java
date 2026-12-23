@@ -21,8 +21,10 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -122,6 +124,74 @@ public class OnectaConnectionClientTest {
     public void unitsAreEmptyBeforeTheFirstRefresh() {
         assertTrue(client.getUnits().getAll().isEmpty());
         assertNull(client.getUnit("1"));
+    }
+
+    @Test
+    public void acceptedChangeIsKeptUntilOnectaReportsIt() throws Exception {
+        String unit = "[{\"_id\":\"1\",\"timestamp\":\"%s\",\"managementPoints\":[{\"managementPointType\":\"gateway\",\"onOffMode\":{\"value\":\"off\"}}]}]";
+        respondWith(200, unit.formatted("first"));
+        respondWith(200, unit.formatted("second"));
+        respondWith(200, unit.formatted("third"));
+        client.refreshUnitsData();
+
+        client.applyAcceptedChange("1", Duration.ofSeconds(15),
+                changed -> changed.findManagementPointsByType("gateway").getOnOffMode().setValue("on"));
+        assertEquals("first on", timestampAndPower());
+
+        nanoTime.addAndGet(TimeUnit.SECONDS.toNanos(14));
+        client.refreshUnitsData();
+        assertEquals("second on", timestampAndPower());
+
+        nanoTime.addAndGet(TimeUnit.SECONDS.toNanos(1));
+        client.refreshUnitsData();
+        assertEquals("third off", timestampAndPower());
+    }
+
+    private String timestampAndPower() {
+        Unit unit = Objects.requireNonNull(client.getUnit("1"));
+        return unit.getTimestamp() + " " + unit.findManagementPointsByType("gateway").getOnOffMode().getValue();
+    }
+
+    @Test
+    public void fixedFanSpeedNeedsTwoRequests() throws Exception {
+        respondWith(204, "");
+        respondWith(204, "");
+
+        client.setFanSpeed("1", "climateControl", Enums.OperationMode.COLD, Enums.FanSpeed.LEVEL_3);
+
+        assertEquals(List.of(fanControl("\"fixed\"", "cooling/fanSpeed/currentMode"),
+                fanControl("3", "cooling/fanSpeed/modes/fixed")), sentCommands());
+    }
+
+    @Test
+    public void otherCommandsNeedOneRequest() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            respondWith(204, "");
+        }
+
+        client.setFanSpeed("1", "climateControl", Enums.OperationMode.COLD, Enums.FanSpeed.AUTO);
+        client.setCurrentFanDirectionHor("1", "climateControl", Enums.OperationMode.HEAT, Enums.FanMovementHor.SWING);
+        client.setCurrentFanDirectionVer("1", "climateControl", Enums.OperationMode.HEAT, Enums.FanMovementVer.STOPPED);
+        client.setCurrentOperationMode("1", "climateControl", Enums.OperationMode.HEAT);
+        client.setEconoMode("1", "climateControl", Enums.OnOff.ON);
+
+        assertEquals(
+                List.of(fanControl("\"auto\"", "cooling/fanSpeed/currentMode"),
+                        fanControl("\"swing\"", "heating/fanDirection/horizontal/currentMode"),
+                        fanControl("\"stop\"", "heating/fanDirection/vertical/currentMode"),
+                        "PATCH operationMode {\"value\":\"heating\"}", "PATCH econoMode {\"value\":\"on\"}"),
+                sentCommands());
+    }
+
+    private static String fanControl(String value, String path) {
+        return "PATCH fanControl {\"value\":" + value + ",\"path\":\"/operationModes/" + path + "\"}";
+    }
+
+    private List<String> sentCommands() {
+        String prefix = "/v1/gateway-devices/1/management-points/climateControl/characteristics/";
+        return requests.stream()
+                .map(request -> request.method() + " " + request.path().replace(prefix, "") + " " + request.body())
+                .toList();
     }
 
     @Test

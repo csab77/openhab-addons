@@ -65,7 +65,7 @@ public class OnectaGatewayHandlerTest extends AbstractHandlerTest {
         assertEquals("11:22:33:44:55:66", properties.get(Thing.PROPERTY_MAC_ADDRESS));
         assertEquals("192.168.0.47", properties.get(PROPERTY_GW_IP_ADDRESS));
         assertEquals("DaikinAP33905", properties.get(PROPERTY_GW_SSID));
-        assertEquals("Goliath", properties.get(PROPERTY_GW_WIFI_CONNECTION_SSID));
+        assertEquals("HomeWifi", properties.get(PROPERTY_GW_WIFI_CONNECTION_SSID));
         assertEquals("eu", properties.get(PROPERTY_GW_REGION_CODE));
         assertEquals("Europe/Amsterdam", properties.get(PROPERTY_GW_TIME_ZONE));
     }
@@ -88,7 +88,7 @@ public class OnectaGatewayHandlerTest extends AbstractHandlerTest {
         sendCommand(handler, CHANNEL_GW_LED_ENABLED, OnOffType.OFF);
 
         verifyNoInteractions(connectionClient);
-        assertEquals(Map.of(CHANNEL_GW_LED_ENABLED, OnOffType.ON), updatedStates());
+        assertEquals(OnOffType.ON, updatedStates().get(CHANNEL_GW_LED_ENABLED));
         assertTrue(updatedStatuses().isEmpty(), "the status must not change");
     }
 }

@@ -24,6 +24,6 @@ public class OnectaUnitConfiguration {
 
     public String unitID = "";
 
-    /** Seconds in which a channel ignores the polled data after a command. Not used by all things. */
+    /** Seconds after a command in which polled data may still contain the former value. Not used by all things. */
     public int refreshDelay = 15;
 }

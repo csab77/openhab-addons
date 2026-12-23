@@ -15,20 +15,20 @@ package org.openhab.binding.onecta.internal.api.dto.units;
 /**
  * @author Alexander Drent - Initial contribution
  */
-public class GatwaySubValueString {
+public class GatewaySubValueInteger {
     private boolean settable;
-    private String value;
-    private String[] values;
+    private Integer value;
+    private Integer[] values;
 
     public boolean isSettable() {
         return settable;
     }
 
-    public String getValue() {
+    public Integer getValue() {
         return value;
     }
 
-    public String[] getValues() {
+    public Integer[] getValues() {
         return values;
     }
 }

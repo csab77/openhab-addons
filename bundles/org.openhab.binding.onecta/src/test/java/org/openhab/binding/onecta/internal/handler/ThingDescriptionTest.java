@@ -128,9 +128,11 @@ public class ThingDescriptionTest extends AbstractHandlerTest {
     private static Map<String, String> readItemTypes(Path file) throws Exception {
         Element root = read(file);
         Map<String, String> itemTypes = new HashMap<>();
-        for (Element channelType : elements(root, "channel-type")) {
-            itemTypes.put(channelType.getAttribute("id"),
-                    elements(channelType, "item-type")[0].getTextContent().strip());
+        for (Path fileWithTypes : new Path[] { file, DESCRIPTIONS.resolve("channel-types.xml") }) {
+            for (Element channelType : elements(read(fileWithTypes), "channel-type")) {
+                itemTypes.put(channelType.getAttribute("id"),
+                        elements(channelType, "item-type")[0].getTextContent().strip());
+            }
         }
         Map<String, Element> groupTypes = new HashMap<>();
         for (Element groupType : elements(root, "channel-group-type")) {

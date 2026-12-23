@@ -41,8 +41,8 @@ public class OnectaProperties {
     private static final String COMMAND_FANSPEED_CONTROL = "fanControl";
     private static final String COMMAND_SUBPATH_FANSPEED = "/operationModes/%s/fanSpeed/currentMode";
     private static final String COMMAND_SUBPATH_FANSPEED_FIXED = "/operationModes/%s/fanSpeed/modes/fixed";
-    private static final String COMMAND_SUBPATH_FANDITECTION_HOR = "/operationModes/%s/fanDirection/horizontal/currentMode";
-    private static final String COMMAND_SUBPATH_FANDITECTION_VER = "/operationModes/%s/fanDirection/vertical/currentMode";
+    private static final String COMMAND_SUBPATH_FANDIRECTION_HOR = "/operationModes/%s/fanDirection/horizontal/currentMode";
+    private static final String COMMAND_SUBPATH_FANDIRECTION_VER = "/operationModes/%s/fanDirection/vertical/currentMode";
 
     public static String getBaseUrl(String unitId) {
         String url = String.format(BASE_URL, unitId);
@@ -109,13 +109,13 @@ public class OnectaProperties {
     public static CommandString getTFanDirectionHorCommand(Enums.OperationMode currentMode,
             Enums.FanMovementHor fanMovement) {
         return new CommandString(fanMovement.getValue(),
-                String.format(COMMAND_SUBPATH_FANDITECTION_HOR, currentMode.getValue()));
+                String.format(COMMAND_SUBPATH_FANDIRECTION_HOR, currentMode.getValue()));
     }
 
     public static CommandString getTFanDirectionVerCommand(Enums.OperationMode currentMode,
             Enums.FanMovementVer fanMovement) {
         return new CommandString(fanMovement.getValue(),
-                String.format(COMMAND_SUBPATH_FANDITECTION_VER, currentMode.getValue()));
+                String.format(COMMAND_SUBPATH_FANDIRECTION_VER, currentMode.getValue()));
     }
 
     public static String getStreamerMode(String unitId, String embeddedId) {

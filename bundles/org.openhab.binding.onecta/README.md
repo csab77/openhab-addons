@@ -46,16 +46,16 @@ The properties of the `account` Bridge list the available units with their IDs, 
 | Name           | Type    | Description                                                                                    | Default | Required | Advanced |
 |----------------|---------|------------------------------------------------------------------------------------------------|---------|----------|----------|
 | `unitID`       | text    | ID of the unit, see the properties of the `account` Bridge                                     | N/A     | yes      | no       |
-| `refreshDelay` | integer | Time in seconds in which a Channel ignores the polled data after a command (not for `gateway`) | 15      | no       | no       |
+| `refreshDelay` | integer | Seconds after a command in which a poll may return the old value, at least 5 (not for `gateway`) | 15    | no       | no       |
 
 Onecta needs some time to process a command.
 A poll during this time still returns the old value and would reset the Item.
-Therefore, a Channel that received a command is not updated by polls until the `refreshDelay` has passed.
-All other Channels are updated as usual.
+Therefore, the value of an accepted command takes precedence over the polled one until the `refreshDelay` has passed.
 
 ## Channels
 
 Channels that a unit does not support have the state `UNDEF`.
+If a heat pump has several heating zones, the binding only supports the first one.
 
 ### Channels of `climate-control`
 
@@ -176,7 +176,7 @@ The portal provides a client ID and a client secret for the application.
 
 1. Allow openHAB to access your account.
 
-   ![Onecta permissions](doc/onecta-permision.jpg)
+   ![Onecta permissions](doc/onecta-permission.jpg)
 
 Afterwards the Bridge connects right away and goes `ONLINE`.
 An existing pairing stays valid until the new one is completed.

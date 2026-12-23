@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -33,7 +34,7 @@ import org.eclipse.jetty.client.StringRequestContent;
 import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http.HttpMethod;
 import org.eclipse.jetty.http.HttpStatus;
-import org.openhab.binding.onecta.internal.api.dto.commands.CommandOnOf;
+import org.openhab.binding.onecta.internal.api.dto.commands.CommandOnOff;
 import org.openhab.binding.onecta.internal.api.dto.units.Unit;
 import org.openhab.binding.onecta.internal.api.dto.units.Units;
 import org.openhab.binding.onecta.internal.exception.DaikinCommandRejectedException;
@@ -72,6 +73,9 @@ public class OnectaConnectionClient {
     private final Logger logger = LoggerFactory.getLogger(OnectaConnectionClient.class);
 
     private volatile Units units = new Units(List.of());
+    // guards the replacement of the units, so that no accepted change gets lost
+    private final Object unitsLock = new Object();
+    private final AcceptedChanges acceptedChanges = new AcceptedChanges();
     private final HttpClient httpClient;
     private final OAuthTokenRefresher tokenRefresher;
     private final String serviceHandle;
@@ -117,15 +121,36 @@ public class OnectaConnectionClient {
     }
 
     public void refreshUnitsData() throws DaikinCommunicationException {
+        long polledAt = nanoTime.getAsLong();
         String responseBody = send(HttpMethod.GET, getBaseUrl(""), null);
         try {
             Unit[] receivedUnits = GSON.fromJson(responseBody, Unit[].class);
             if (receivedUnits == null) {
                 throw new DaikinCommunicationDataException("Empty response from Onecta received");
             }
-            units = new Units(Arrays.asList(receivedUnits));
+            Units polledUnits = new Units(Arrays.asList(receivedUnits));
+            synchronized (unitsLock) {
+                acceptedChanges.applyTo(polledUnits, polledAt);
+                units = polledUnits;
+            }
         } catch (JsonSyntaxException e) {
             throw new DaikinCommunicationDataException("Invalid JSON response from Onecta received", e);
+        }
+    }
+
+    /**
+     * Takes over the result of a successful command, because the units are only polled every few minutes.
+     *
+     * @param settlingTime the time in which polled data may still contain the former value
+     * @param change writes the new value to the data of the unit
+     */
+    public void applyAcceptedChange(String unitId, Duration settlingTime, Consumer<Unit> change) {
+        synchronized (unitsLock) {
+            acceptedChanges.add(unitId, nanoTime.getAsLong(), settlingTime, change);
+            Unit unit = units.findById(unitId);
+            if (unit != null) {
+                change.accept(unit);
+            }
         }
     }
 
@@ -251,21 +276,21 @@ public class OnectaConnectionClient {
 
     public void setPowerOnOff(String unitId, String embeddedId, Enums.OnOff value) throws DaikinCommunicationException {
         logger.debug("setPowerOnOff : {}, {}, {}", unitId, embeddedId, value);
-        CommandOnOf commandOnOf = new CommandOnOf(value);
-        sendCommand(getUrlOnOff(unitId, embeddedId), commandOnOf);
+        CommandOnOff commandOnOff = new CommandOnOff(value);
+        sendCommand(getUrlOnOff(unitId, embeddedId), commandOnOff);
     }
 
     public void setPowerfulModeOnOff(String unitId, String embeddedId, Enums.OnOff value)
             throws DaikinCommunicationException {
         logger.debug("setPowerfulModeOnOff : {}, {}, {}", unitId, embeddedId, value);
-        CommandOnOf commandOnOf = new CommandOnOf(value);
-        sendCommand(getUrlPowerfulModeOnOff(unitId, embeddedId), commandOnOf);
+        CommandOnOff commandOnOff = new CommandOnOff(value);
+        sendCommand(getUrlPowerfulModeOnOff(unitId, embeddedId), commandOnOff);
     }
 
     public void setEconoMode(String unitId, String embeddedId, Enums.OnOff value) throws DaikinCommunicationException {
         logger.debug("setEconoMode: {}, {}, {}", unitId, embeddedId, value);
-        CommandOnOf commandOnOf = new CommandOnOf(value);
-        sendCommand(getEconoMode(unitId, embeddedId), commandOnOf);
+        CommandOnOff commandOnOff = new CommandOnOff(value);
+        sendCommand(getEconoMode(unitId, embeddedId), commandOnOff);
     }
 
     public void setCurrentOperationMode(String unitId, String embeddedId, Enums.OperationMode operationMode)
@@ -313,8 +338,8 @@ public class OnectaConnectionClient {
     public void setStreamerMode(String unitId, String embeddedId, Enums.OnOff value)
             throws DaikinCommunicationException {
         logger.debug("setStreamerMode: {}, {}, {}", unitId, embeddedId, value);
-        CommandOnOf commandOnOf = new CommandOnOf(value);
-        sendCommand(getStreamerMode(unitId, embeddedId), commandOnOf);
+        CommandOnOff commandOnOff = new CommandOnOff(value);
+        sendCommand(getStreamerMode(unitId, embeddedId), commandOnOff);
     }
 
     public void setSetpointLeavingWaterOffset(String unitId, String embeddedId, Enums.OperationMode operationMode,

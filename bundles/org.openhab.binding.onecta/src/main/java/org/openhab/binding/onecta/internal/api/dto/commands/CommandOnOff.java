@@ -17,16 +17,16 @@ import org.openhab.binding.onecta.internal.api.Enums;
 /**
  * @author Alexander Drent - Initial contribution
  */
-public class CommandOnOf {
+public class CommandOnOff {
     public String value;
 
     public String path;
 
-    public CommandOnOf(Enums.OnOff value) {
+    public CommandOnOff(Enums.OnOff value) {
         this.value = value.getValue();
     }
 
-    public CommandOnOf(Enums.OnOff value, String path) {
+    public CommandOnOff(Enums.OnOff value, String path) {
         this.value = value.getValue();
         this.path = path;
     }

@@ -82,7 +82,9 @@ public final class AccountOverviewServlet extends AbstractShowPageServlet {
     }
 
     private String renderNoBridges(String skeleton) {
-        return skeleton.replace(BRIDGES_TITLE_PLACEHOLDER, "There is no account paired at the moment.")
+        return skeleton
+                .replace(BRIDGES_TITLE_PLACEHOLDER,
+                        "There is no account yet. Create a Thing of the type Onecta Account first.")
                 .replace(BRIDGES_PLACEHOLDER, "");
     }
 
@@ -96,7 +98,7 @@ public final class AccountOverviewServlet extends AbstractShowPageServlet {
             index++;
         }
 
-        return skeleton.replace(BRIDGES_PLACEHOLDER, builder.toString());
+        return skeleton.replace(BRIDGES_TITLE_PLACEHOLDER, "Accounts").replace(BRIDGES_PLACEHOLDER, builder.toString());
     }
 
     private String renderBridge(Thing bridge, int index) {

@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.openhab.binding.onecta.internal.api.Enums;
 import org.openhab.binding.onecta.internal.api.dto.commands.CommandFloat;
 import org.openhab.binding.onecta.internal.api.dto.commands.CommandInteger;
-import org.openhab.binding.onecta.internal.api.dto.commands.CommandOnOf;
+import org.openhab.binding.onecta.internal.api.dto.commands.CommandOnOff;
 import org.openhab.binding.onecta.internal.api.dto.commands.CommandString;
 
 import com.google.gson.Gson;
@@ -29,7 +29,7 @@ import com.google.gson.Gson;
 public class CommandsTest {
 
     @Test
-    public void startScanTest() {
+    public void commandsAreSerialized() {
         // The binding sends commands serialized with Gson (OnectaConnectionClient), which omits null fields
         Gson mapper = new Gson();
         assertEquals("{\"value\":25.5}", mapper.toJson(new CommandFloat(25.5f)));
@@ -44,8 +44,8 @@ public class CommandsTest {
         assertEquals("{\"value\":\"test\",\"path\":\"Sample context\"}",
                 mapper.toJson(new CommandString("test", "Sample context")));
 
-        assertEquals("{\"value\":\"off\"}", mapper.toJson(new CommandOnOf(Enums.OnOff.OFF)));
+        assertEquals("{\"value\":\"off\"}", mapper.toJson(new CommandOnOff(Enums.OnOff.OFF)));
         assertEquals("{\"value\":\"on\",\"path\":\"Sample context\"}",
-                mapper.toJson(new CommandOnOf(Enums.OnOff.ON, "Sample context")));
+                mapper.toJson(new CommandOnOff(Enums.OnOff.ON, "Sample context")));
     }
 }

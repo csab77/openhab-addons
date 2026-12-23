@@ -52,15 +52,9 @@ public class OnectaWaterTankHandler extends AbstractOnectaHandler {
 
     @Override
     protected void readStates(DataTransportService data, BiConsumer<String, State> consumer) {
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_HWT_POWER)) {
-            consumer.accept(CHANNEL_HWT_POWER, onOffType(data.getPowerOnOff()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_HWT_POWERFUL_MODE)) {
-            consumer.accept(CHANNEL_HWT_POWERFUL_MODE, onOffType(data.getPowerfulModeOnOff()));
-        }
-        if (channelsRefreshDelay.isDelayPassed(CHANNEL_HWT_SETTEMP)) {
-            consumer.accept(CHANNEL_HWT_SETTEMP, temperature(data.getCurrentTankTemperatureSet()));
-        }
+        consumer.accept(CHANNEL_HWT_POWER, onOffType(data.getPowerOnOff()));
+        consumer.accept(CHANNEL_HWT_POWERFUL_MODE, onOffType(data.getPowerfulModeOnOff()));
+        consumer.accept(CHANNEL_HWT_SETTEMP, temperature(data.getCurrentTankTemperatureSet()));
 
         consumer.accept(CHANNEL_HWT_OPERATION_MODE, stringType(data.getCurrentOperationMode()));
         consumer.accept(CHANNEL_HWT_ERRORCODE, stringType(data.getErrorCode()));
@@ -76,9 +70,9 @@ public class OnectaWaterTankHandler extends AbstractOnectaHandler {
         consumer.accept(CHANNEL_HWT_SETTEMP_MAX, temperature(data.getCurrentTankTemperatureSetMax()));
         consumer.accept(CHANNEL_HWT_SETTEMP_STEP, temperature(data.getCurrentTankTemperatureSetStep()));
 
-        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_DAY, data.getConsumptionHeatingDay());
-        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_WEEK, data.getConsumptionHeatingWeek());
-        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_MONTH, data.getConsumptionHeatingMonth());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_DAY, PERIODS, data.getConsumptionHeatingDay());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_WEEK, DAYS, data.getConsumptionHeatingWeek());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_MONTH, MONTHS, data.getConsumptionHeatingMonth());
 
         // calculate current day and year energy consumption
         consumer.accept(CHANNEL_AC_ENERGY_HEATING_CURRENT_DAY,

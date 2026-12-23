@@ -23,6 +23,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -77,7 +80,10 @@ public abstract class AbstractHandlerTest {
     protected @Mock @NonNullByDefault({}) Bridge bridge;
     private @Mock @NonNullByDefault({}) OnectaBridgeHandler bridgeHandler;
 
+    protected @Mock @NonNullByDefault({}) ScheduledExecutorService updateScheduler;
+
     protected @NonNullByDefault({}) Thing thing;
+    private @Nullable Runnable scheduledUpdate;
 
     @BeforeEach
     public void setUpBridge() {
@@ -85,6 +91,24 @@ public abstract class AbstractHandlerTest {
         lenient().when(bridge.getHandler()).thenReturn(bridgeHandler);
         lenient().when(bridge.getStatus()).thenReturn(ThingStatus.ONLINE);
         lenient().when(bridgeHandler.getConnectionClient()).thenReturn(connectionClient);
+        lenient().doAnswer(invocation -> {
+            Unit unit = connectionClient.getUnit(invocation.getArgument(0));
+            Consumer<Unit> change = invocation.getArgument(2);
+            if (unit != null) {
+                change.accept(unit);
+            }
+            return null;
+        }).when(connectionClient).applyAcceptedChange(any(), any(), any());
+        lenient().when(updateScheduler.schedule(any(Runnable.class), anyLong(), any())).thenAnswer(invocation -> {
+            Runnable update = invocation.getArgument(0);
+            scheduledUpdate = update;
+            ScheduledFuture<?> future = mock(ScheduledFuture.class);
+            lenient().when(future.cancel(anyBoolean())).thenAnswer(cancellation -> {
+                scheduledUpdate = null;
+                return true;
+            });
+            return future;
+        });
     }
 
     protected <H extends AbstractOnectaHandler> H createHandler(ThingTypeUID thingTypeUID,
@@ -93,6 +117,7 @@ public abstract class AbstractHandlerTest {
                 .withConfiguration(new Configuration(Map.of(CONFIG_PAR_UNITID, unitId))).build();
         H handler = constructor.apply(thing);
         handler.setCallback(callback);
+        handler.updateScheduler = updateScheduler;
         return handler;
     }
 
@@ -130,8 +155,24 @@ public abstract class AbstractHandlerTest {
                 .thenReturn(Objects.requireNonNull(new Gson().fromJson(unit, Unit.class)));
     }
 
+    /**
+     * Sends a command that is not followed by another one.
+     */
     protected void sendCommand(AbstractOnectaHandler handler, String channelId, Command command) {
+        sendCommandOfSeveral(handler, channelId, command);
+        runScheduledUpdate();
+    }
+
+    protected void sendCommandOfSeveral(AbstractOnectaHandler handler, String channelId, Command command) {
         handler.handleCommand(new ChannelUID(thing.getUID(), channelId), command);
+    }
+
+    protected void runScheduledUpdate() {
+        Runnable update = scheduledUpdate;
+        scheduledUpdate = null;
+        if (update != null) {
+            update.run();
+        }
     }
 
     /**

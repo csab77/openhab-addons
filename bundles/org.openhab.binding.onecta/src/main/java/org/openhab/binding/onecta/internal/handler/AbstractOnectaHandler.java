@@ -12,12 +12,15 @@
  */
 package org.openhab.binding.onecta.internal.handler;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
@@ -28,7 +31,6 @@ import org.openhab.binding.onecta.internal.api.OnectaConnectionClient;
 import org.openhab.binding.onecta.internal.config.OnectaUnitConfiguration;
 import org.openhab.binding.onecta.internal.exception.DaikinCommandRejectedException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
-import org.openhab.binding.onecta.internal.service.ChannelsRefreshDelay;
 import org.openhab.binding.onecta.internal.service.DataTransportService;
 import org.openhab.binding.onecta.internal.type.TypeHandler;
 import org.openhab.core.library.types.DecimalType;
@@ -41,6 +43,7 @@ import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
+import org.openhab.core.thing.ThingStatusInfo;
 import org.openhab.core.thing.binding.BaseThingHandler;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
@@ -58,13 +61,24 @@ import org.slf4j.LoggerFactory;
 @NonNullByDefault
 public abstract class AbstractOnectaHandler extends BaseThingHandler {
 
+    /** two days in periods of two hours */
+    protected static final int PERIODS = 24;
+    /** the last and the current week */
+    protected static final int DAYS = 14;
+    /** the last and the current year */
+    protected static final int MONTHS = 24;
+
     private static final String PROPERTY_NAME = "name";
+    private static final long UPDATE_DELAY_MILLIS = 1000;
 
     private final Logger logger = LoggerFactory.getLogger(AbstractOnectaHandler.class);
     private final Enums.ManagementPoint managementPointType;
     // created with each initialization, because the configuration may have changed
     private volatile @Nullable DataTransportService dataTransportService;
-    protected volatile ChannelsRefreshDelay channelsRefreshDelay = new ChannelsRefreshDelay(0);
+    private int runningCommands;
+    private @Nullable ScheduledFuture<?> updateJob;
+    // replaced by tests
+    ScheduledExecutorService updateScheduler = scheduler;
 
     /**
      * @param managementPointType the part of the unit that is represented by the thing
@@ -81,21 +95,49 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
             updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.missing-unit-id");
             return;
         }
-        channelsRefreshDelay = new ChannelsRefreshDelay(TimeUnit.SECONDS.toMillis(config.refreshDelay));
-        dataTransportService = new DataTransportService(config.unitID, managementPointType, this::getConnectionClient);
-        updateStatus(ThingStatus.UNKNOWN);
-
-        // otherwise the bridge refreshes the thing after its first successful poll
-        Bridge bridge = getBridge();
-        if (bridge != null && bridge.getStatus() == ThingStatus.ONLINE) {
-            refreshDevice();
+        if (getBridge() == null) {
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.missing-bridge");
+            return;
         }
+        dataTransportService = new DataTransportService(config.unitID, managementPointType,
+                Duration.ofSeconds(config.refreshDelay), this::getConnectionClient);
+        updateStatus(ThingStatus.UNKNOWN);
+        updateFromBridge();
     }
 
     @Override
     public void dispose() {
         dataTransportService = null;
+        synchronized (this) {
+            cancelUpdate();
+        }
         super.dispose();
+    }
+
+    @Override
+    public void bridgeStatusChanged(ThingStatusInfo bridgeStatusInfo) {
+        if (dataTransportService != null) {
+            updateFromBridge();
+        }
+    }
+
+    /**
+     * While the status of the bridge is unknown, its first poll is still pending. It updates the thing.
+     */
+    private void updateFromBridge() {
+        if (isBridgeOnline()) {
+            refreshDevice();
+        } else {
+            Bridge bridge = getBridge();
+            if (bridge != null && bridge.getStatus() == ThingStatus.OFFLINE) {
+                updateStatus(ThingStatusDetail.BRIDGE_OFFLINE, null);
+            }
+        }
+    }
+
+    private boolean isBridgeOnline() {
+        Bridge bridge = getBridge();
+        return bridge != null && bridge.getStatus() == ThingStatus.ONLINE;
     }
 
     /**
@@ -107,7 +149,7 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
             // not initialized yet
             return;
         }
-        data.refreshUnit(isOperationModeChanging());
+        data.refreshUnit();
         if (!data.isAvailable()) {
             updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.unknown-unit-id");
             return;
@@ -120,14 +162,52 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
             }
         });
         updateProperties(properties);
-        readStates(data, this::updateState);
+        // the items already show the values of the pending commands
+        if (!isCommandPending()) {
+            readStates(data, this::updateState);
+        }
+    }
+
+    private synchronized boolean isCommandPending() {
+        return runningCommands > 0 || updateJob != null;
+    }
+
+    private synchronized void beginCommand() {
+        cancelUpdate();
+        runningCommands++;
     }
 
     /**
-     * @return whether an operation mode was sent recently, so that the polled data may still contain the former one
+     * Updates the channels after the last one of several successive commands. An update after each of them would reset
+     * the items to the values of commands that are already outdated.
      */
-    protected boolean isOperationModeChanging() {
-        return false;
+    private synchronized void endCommand() {
+        runningCommands--;
+        if (runningCommands == 0 && dataTransportService != null) {
+            updateJob = updateScheduler.schedule(this::updateStates, UPDATE_DELAY_MILLIS, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private synchronized void cancelUpdate() {
+        ScheduledFuture<?> updateJob = this.updateJob;
+        if (updateJob != null) {
+            updateJob.cancel(false);
+            this.updateJob = null;
+        }
+    }
+
+    /**
+     * A command can affect several channels, e.g. each operation mode has its own setpoint. If it failed, the item has
+     * to be reset.
+     */
+    private void updateStates() {
+        synchronized (this) {
+            updateJob = null;
+        }
+        DataTransportService data = dataTransportService;
+        if (data != null && data.isAvailable()) {
+            readStates(data, this::updateState);
+        }
     }
 
     @Override
@@ -141,22 +221,20 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
             return;
         }
 
-        String channelId = channelUID.getId();
-        // before sending, because a poll can finish in the meantime
-        channelsRefreshDelay.add(channelId);
+        beginCommand();
         try {
-            sendCommand(data, channelId, command);
-            updateStatus(ThingStatus.ONLINE);
-            return;
+            sendCommand(data, channelUID.getId(), command);
+            if (isBridgeOnline()) {
+                updateStatus(ThingStatus.ONLINE);
+            }
         } catch (DaikinCommandRejectedException e) {
             logger.warn("Cannot execute the command {} for {}: {}", command, channelUID, e.getMessage());
         } catch (DaikinCommunicationException e) {
             logger.debug("Failed to send the command {} for {}", command, channelUID, e);
             updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
+        } finally {
+            endCommand();
         }
-        // the item already shows the value of the command
-        channelsRefreshDelay.remove(channelId);
-        refreshChannel(channelUID);
     }
 
     /**
@@ -212,13 +290,12 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
     }
 
     /**
-     * Passes the state of each channel to the consumer, as far as it is known from the last poll. Channels whose
-     * refresh is delayed after a command are left out.
+     * Passes the state of each channel to the consumer, according to the last poll and the commands sent since then.
      */
     protected abstract void readStates(DataTransportService data, BiConsumer<String, State> consumer);
 
     /**
-     * Updates a single channel with the data of the last poll. The cloud is not contacted, because the number of
+     * Updates a single channel with the known data. The cloud is not contacted, because the number of
      * requests per day is limited.
      */
     protected void refreshChannel(ChannelUID channelUID) {
@@ -233,13 +310,16 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
         });
     }
 
-    protected static void readConsumption(BiConsumer<String, State> consumer, String channelIdFormat,
+    /**
+     * @param count the number of channels
+     * @param consumption the values of the channels, or {@code null} if the unit does not report them
+     */
+    protected static void readConsumption(BiConsumer<String, State> consumer, String channelIdFormat, int count,
             Float @Nullable [] consumption) {
-        if (consumption != null) {
-            for (int i = 0; i < consumption.length; i++) {
-                consumer.accept(String.format(channelIdFormat, i),
-                        TypeHandler.quantityType(consumption[i], Units.KILOWATT_HOUR));
-            }
+        for (int i = 0; i < count; i++) {
+            consumer.accept(String.format(channelIdFormat, i),
+                    consumption == null || consumption.length <= i ? UnDefType.UNDEF
+                            : TypeHandler.quantityType(consumption[i], Units.KILOWATT_HOUR));
         }
     }
 

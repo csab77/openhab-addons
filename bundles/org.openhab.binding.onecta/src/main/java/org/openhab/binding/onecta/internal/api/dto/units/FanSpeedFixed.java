@@ -31,6 +31,10 @@ public class FanSpeedFixed {
         return value;
     }
 
+    public void setValue(Integer value) {
+        this.value = value;
+    }
+
     public Integer getMaxValue() {
         return maxValue;
     }

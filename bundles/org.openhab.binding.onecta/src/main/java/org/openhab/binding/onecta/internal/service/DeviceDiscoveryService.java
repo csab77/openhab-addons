@@ -52,7 +52,7 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
 
     @Activate
     public DeviceDiscoveryService(@Reference OnectaTranslationProvider translationProvider) {
-        super(OnectaBridgeHandler.class, SUPPORTED_THING_TYPES, TIMEOUT_SECONDS);
+        super(OnectaBridgeHandler.class, DISCOVERABLE_THING_TYPES, TIMEOUT_SECONDS);
         this.translationProvider = translationProvider;
         discoveryMap.put(ManagementPoint.CLIMATECONTROL, THING_TYPE_CLIMATECONTROL);
         discoveryMap.put(ManagementPoint.GATEWAY, THING_TYPE_GATEWAY);

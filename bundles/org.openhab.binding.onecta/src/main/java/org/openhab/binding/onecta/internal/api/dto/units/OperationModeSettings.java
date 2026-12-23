@@ -15,7 +15,7 @@ package org.openhab.binding.onecta.internal.api.dto.units;
 /**
  * @author Alexander Drent - Initial contribution
  */
-public class OpertationMode {
+public class OperationModeSettings {
     private Setpoints setpoints;
 
     public Setpoints getSetpoints() {

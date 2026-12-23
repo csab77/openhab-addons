@@ -18,6 +18,7 @@ import static org.mockito.Mockito.*;
 import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.*;
 import static org.openhab.binding.onecta.internal.constants.OnectaClimateControlConstants.*;
 
+import java.time.Duration;
 import java.util.Map;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -29,7 +30,6 @@ import org.mockito.InOrder;
 import org.openhab.binding.onecta.internal.api.Enums;
 import org.openhab.binding.onecta.internal.exception.DaikinCommandRejectedException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
-import org.openhab.core.config.core.Configuration;
 import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
@@ -37,6 +37,7 @@ import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
+import org.openhab.core.thing.ThingStatusInfo;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.UnDefType;
@@ -103,7 +104,7 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         assertEquals(UnDefType.UNDEF, states.get(CHANNEL_AC_FANMOVEMENT_HOR));
         assertEquals(new StringType("SWING"), states.get(CHANNEL_AC_FANMOVEMENT_VER));
         assertEquals(new DateTimeType("2023-07-30T08:31:10.853Z"), states.get(CHANNEL_AC_TIMESTAMP));
-        assertEquals("Kantoor Jeanette", thing.getProperties().get("name"));
+        assertEquals("Kantoor", thing.getProperties().get("name"));
     }
 
     @Test
@@ -158,7 +159,7 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         thing.getConfiguration().put(CONFIG_PAR_UNITID, UNIT_BOTH_SWINGS);
         handler.thingUpdated(thing);
 
-        assertEquals("Slaapkamer J & A", thing.getProperties().get("name"));
+        assertEquals("Slaapkamer & Bad", thing.getProperties().get("name"));
         assertEquals(new StringType("SWING"), updatedStates().get(CHANNEL_AC_FANMOVEMENT_HOR));
     }
 
@@ -197,13 +198,70 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
 
     @Test
     public void statusIsUnknownUntilTheBridgeIsOnline() {
-        when(bridge.getStatus()).thenReturn(ThingStatus.UNKNOWN, ThingStatus.ONLINE);
+        bridgeGets(ThingStatus.UNKNOWN);
 
         OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
         assertEquals(ThingStatus.UNKNOWN, lastStatus());
 
-        handler.refreshDevice();
+        bridgeGets(ThingStatus.ONLINE, handler);
         assertEquals(ThingStatus.ONLINE, lastStatus());
+    }
+
+    @Test
+    public void offlineBridgeIsReportedAlreadyDuringTheInitialization() {
+        bridgeGets(ThingStatus.OFFLINE);
+
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+        assertEquals(ThingStatus.OFFLINE, lastStatus());
+        assertEquals(ThingStatusDetail.BRIDGE_OFFLINE, lastStatusDetail());
+
+        bridgeGets(ThingStatus.ONLINE, handler);
+        assertEquals(ThingStatus.ONLINE, lastStatus());
+        assertEquals(new QuantityType<>("20 °C"), updatedStates().get(CHANNEL_AC_TEMP));
+    }
+
+    @Test
+    public void thingIsOfflineWhileTheBridgeIsOffline() throws Exception {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+
+        bridgeGets(ThingStatus.OFFLINE, handler);
+        assertEquals(ThingStatusDetail.BRIDGE_OFFLINE, lastStatusDetail());
+
+        sendCommand(handler, CHANNEL_AC_POWER, OnOffType.ON);
+        verify(connectionClient).setPowerOnOff(any(), any(), any());
+        assertEquals(ThingStatusDetail.BRIDGE_OFFLINE, lastStatusDetail());
+    }
+
+    @Test
+    public void bridgeDoesNotHideAConfigurationError() {
+        OnectaDeviceHandler handler = createHandler(THING_TYPE_CLIMATECONTROL, OnectaDeviceHandler::new, "");
+        handler.initialize();
+
+        bridgeGets(ThingStatus.OFFLINE, handler);
+        bridgeGets(ThingStatus.ONLINE, handler);
+
+        assertEquals(ThingStatusDetail.CONFIGURATION_ERROR, lastStatusDetail());
+    }
+
+    @Test
+    public void unknownUnitStaysAConfigurationErrorAfterTheBridgeReconnected() {
+        OnectaDeviceHandler handler = createHandler(THING_TYPE_CLIMATECONTROL, OnectaDeviceHandler::new, "missing");
+        handler.initialize();
+
+        bridgeGets(ThingStatus.OFFLINE, handler);
+        bridgeGets(ThingStatus.ONLINE, handler);
+
+        assertEquals(ThingStatusDetail.CONFIGURATION_ERROR, lastStatusDetail());
+    }
+
+    @Test
+    public void missingBridgeIsAConfigurationError() {
+        when(callback.getBridge(any())).thenReturn(null);
+
+        createHandlerForUnit(UNIT_VERTICAL_SWING);
+
+        assertEquals(ThingStatus.OFFLINE, lastStatus());
+        assertEquals(ThingStatusDetail.CONFIGURATION_ERROR, lastStatusDetail());
     }
 
     @Test
@@ -372,7 +430,6 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         sendCommand(handler, channelId, UNDOCUMENTED);
 
         verifyNoInteractions(connectionClient);
-        assertEquals(1, updatedStates().size());
         assertNotNull(updatedStates().get(channelId));
         assertTrue(updatedStatuses().isEmpty(), "the status must not change");
     }
@@ -416,19 +473,105 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
     }
 
     @Test
-    public void polledDataIsIgnoredAfterASuccessfulCommandOnly() throws Exception {
+    public void rejectedCommandRestoresTheLastAcceptedValue() {
         OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
-        doThrow(new DaikinCommandRejectedException("HTTP status 400")).when(connectionClient).setEconoMode(any(), any(),
-                any());
+
+        sendCommand(handler, CHANNEL_AC_TEMP, new QuantityType<>("23 °C"));
+        sendCommand(handler, CHANNEL_AC_TEMP, new QuantityType<>("35 °C"));
+
+        assertEquals(new QuantityType<>("23 °C"), updatedStates().get(CHANNEL_AC_TEMP));
+    }
+
+    @Test
+    public void refreshReturnsTheAcceptedValue() {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+        sendCommandOfSeveral(handler, CHANNEL_AC_POWER, OnOffType.ON);
+
+        sendCommand(handler, CHANNEL_AC_POWER, RefreshType.REFRESH);
+
+        assertEquals(OnOffType.ON, updatedStates().get(CHANNEL_AC_POWER));
+    }
+
+    @Test
+    public void acceptedValuesSurviveAChangeOfTheThing() throws Exception {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
         sendCommand(handler, CHANNEL_AC_POWER, OnOffType.ON);
-        sendCommand(handler, CHANNEL_AC_ECONOMODE, OnOffType.ON);
+        sendCommand(handler, CHANNEL_AC_OPERATIONMODE, new StringType("HEAT"));
         clearInvocations(callback);
 
-        handler.refreshDevice();
+        handler.thingUpdated(thing);
+        sendCommand(handler, CHANNEL_AC_TEMP, new QuantityType<>("22 °C"));
 
-        assertFalse(updatedStates().containsKey(CHANNEL_AC_POWER));
-        assertTrue(updatedStates().containsKey(CHANNEL_AC_ECONOMODE));
+        assertEquals(OnOffType.ON, updatedStates().get(CHANNEL_AC_POWER));
+        verify(connectionClient).setCurrentTemperatureRoomSet(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
+                Enums.OperationMode.HEAT, 22f);
+    }
+
+    @Test
+    public void operationModeCommandUpdatesTheSettingsOfTheNewMode() {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+        assertEquals(new QuantityType<>("18 °C"), updatedStates().get(CHANNEL_AC_TEMPMIN));
+
+        sendCommand(handler, CHANNEL_AC_OPERATIONMODE, new StringType("HEAT"));
+
+        assertEquals(new StringType("HEAT"), updatedStates().get(CHANNEL_AC_OPERATIONMODE));
+        assertEquals(new QuantityType<>("10 °C"), updatedStates().get(CHANNEL_AC_TEMPMIN));
+    }
+
+    @Test
+    public void eachAcceptedCommandChangesTheKnownState() {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_BOTH_SWINGS);
+
+        sendCommand(handler, CHANNEL_AC_POWER, OnOffType.ON);
+        sendCommand(handler, CHANNEL_AC_POWERFULMODE, OnOffType.ON);
+        sendCommand(handler, CHANNEL_AC_ECONOMODE, OnOffType.ON);
+        sendCommand(handler, CHANNEL_AC_STREAMER, OnOffType.ON);
+        sendCommand(handler, CHANNEL_AC_FANSPEED, new StringType("LEVEL_3"));
+        sendCommand(handler, CHANNEL_AC_FANMOVEMENT, new StringType("VERTICAL_EXTRA"));
+
+        var states = updatedStates();
+        assertEquals(OnOffType.ON, states.get(CHANNEL_AC_POWER));
+        assertEquals(OnOffType.ON, states.get(CHANNEL_AC_POWERFULMODE));
+        assertEquals(OnOffType.ON, states.get(CHANNEL_AC_ECONOMODE));
+        assertEquals(OnOffType.ON, states.get(CHANNEL_AC_STREAMER));
+        assertEquals(new StringType("LEVEL_3"), states.get(CHANNEL_AC_FANSPEED));
+        assertEquals(new StringType("VERTICAL_EXTRA"), states.get(CHANNEL_AC_FANMOVEMENT));
+        assertEquals(new StringType("STOPPED"), states.get(CHANNEL_AC_FANMOVEMENT_HOR));
+        assertEquals(new StringType("WINDNICE"), states.get(CHANNEL_AC_FANMOVEMENT_VER));
+
+        sendCommand(handler, CHANNEL_AC_FANSPEED, new StringType("SILENCE"));
+        assertEquals(new StringType("SILENCE"), updatedStates().get(CHANNEL_AC_FANSPEED));
+    }
+
+    @Test
+    public void successiveCommandsAreFollowedByOneUpdate() {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+        clearInvocations(callback);
+
+        sendCommandOfSeveral(handler, CHANNEL_AC_TEMP, new QuantityType<>("21 °C"));
+        // the item already shows the value of the next command
+        handler.refreshDevice();
+        sendCommandOfSeveral(handler, CHANNEL_AC_TEMP, new QuantityType<>("22 °C"));
+        assertFalse(updatedStates().containsKey(CHANNEL_AC_TEMP));
+
+        runScheduledUpdate();
+        assertEquals(new QuantityType<>("22 °C"), updatedStates().get(CHANNEL_AC_TEMP));
+
+        clearInvocations(callback);
+        handler.refreshDevice();
         assertTrue(updatedStates().containsKey(CHANNEL_AC_TEMP));
+    }
+
+    @Test
+    public void disposedHandlerDoesNotUpdateTheStates() {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+        sendCommandOfSeveral(handler, CHANNEL_AC_POWER, OnOffType.ON);
+        clearInvocations(callback);
+
+        handler.dispose();
+        runScheduledUpdate();
+
+        verifyNoInteractions(callback);
     }
 
     @Test
@@ -437,14 +580,9 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
 
         sendCommand(handler, CHANNEL_AC_OPERATIONMODE, new StringType("HEAT"));
         sendCommand(handler, CHANNEL_AC_TEMP, new QuantityType<>("22 °C"));
-        // a poll that does not contain the new operation mode yet
-        handler.refreshDevice();
-        sendCommand(handler, CHANNEL_AC_TEMP, new QuantityType<>("23 °C"));
 
         verify(connectionClient).setCurrentTemperatureRoomSet(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
                 Enums.OperationMode.HEAT, 22f);
-        verify(connectionClient).setCurrentTemperatureRoomSet(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
-                Enums.OperationMode.HEAT, 23f);
     }
 
     @Test
@@ -456,23 +594,6 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         sendCommand(handler, CHANNEL_AC_OPERATIONMODE, new StringType("HEAT"));
         sendCommand(handler, CHANNEL_AC_TEMP, new QuantityType<>("22 °C"));
 
-        verify(connectionClient).setCurrentTemperatureRoomSet(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
-                Enums.OperationMode.COLD, 22f);
-    }
-
-    @Test
-    public void polledOperationModeCountsAfterTheRefreshDelay() throws Exception {
-        OnectaDeviceHandler handler = createHandler(THING_TYPE_CLIMATECONTROL, OnectaDeviceHandler::new,
-                UNIT_VERTICAL_SWING);
-        unitReports(readUnit(UNIT_VERTICAL_SWING));
-        thing.getConfiguration().put("refreshDelay", 0);
-        handler.initialize();
-
-        sendCommand(handler, CHANNEL_AC_OPERATIONMODE, new StringType("HEAT"));
-        handler.refreshDevice();
-        sendCommand(handler, CHANNEL_AC_TEMP, new QuantityType<>("22 °C"));
-
-        assertEquals(new StringType("COLD"), updatedStates().get(CHANNEL_AC_OPERATIONMODE));
         verify(connectionClient).setCurrentTemperatureRoomSet(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
                 Enums.OperationMode.COLD, 22f);
     }
@@ -501,7 +622,7 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         sendCommand(handler, CHANNEL_AC_POWER, parsedCommand);
 
         assertTrue(updatedStates().isEmpty());
-        assertEquals(ThingStatus.UNKNOWN, lastStatus());
+        assertEquals(ThingStatusDetail.BRIDGE_OFFLINE, lastStatusDetail());
     }
 
     @Test
@@ -516,18 +637,34 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
     }
 
     @Test
-    public void refreshDelayIsRead() {
+    public void refreshDelayIsTheSettlingTimeOfACommand() {
         OnectaDeviceHandler handler = createHandler(THING_TYPE_CLIMATECONTROL, OnectaDeviceHandler::new,
                 UNIT_VERTICAL_SWING);
         unitReports(readUnit(UNIT_VERTICAL_SWING));
-        Configuration configuration = thing.getConfiguration();
-        configuration.put("refreshDelay", 0);
+        thing.getConfiguration().put("refreshDelay", 20);
         handler.initialize();
+
         sendCommand(handler, CHANNEL_AC_POWER, OnOffType.ON);
-        clearInvocations(callback);
 
-        handler.refreshDevice();
+        verify(connectionClient).applyAcceptedChange(eq(UNIT_VERTICAL_SWING), eq(Duration.ofSeconds(20)), any());
+    }
 
-        assertEquals(OnOffType.OFF, updatedStates().get(CHANNEL_AC_POWER));
+    @Test
+    public void missingConsumptionIsUndefined() {
+        createHandlerForUnit(UNIT_HEAT_PUMP);
+
+        var states = updatedStates();
+        assertEquals(UnDefType.UNDEF, states.get(String.format(CHANNEL_AC_ENERGY_HEATING_DAY, 23)));
+        assertEquals(UnDefType.UNDEF, states.get(String.format(CHANNEL_AC_ENERGY_HEATING_WEEK, 13)));
+        assertEquals(UnDefType.UNDEF, states.get(String.format(CHANNEL_AC_ENERGY_HEATING_MONTH, 23)));
+    }
+
+    private void bridgeGets(ThingStatus status) {
+        lenient().when(bridge.getStatus()).thenReturn(status);
+    }
+
+    private void bridgeGets(ThingStatus status, OnectaDeviceHandler handler) {
+        bridgeGets(status);
+        handler.bridgeStatusChanged(new ThingStatusInfo(status, ThingStatusDetail.NONE, null));
     }
 }

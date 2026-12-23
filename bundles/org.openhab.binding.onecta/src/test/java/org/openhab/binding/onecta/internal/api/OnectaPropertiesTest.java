@@ -25,7 +25,7 @@ public class OnectaPropertiesTest {
     private static final Enums.ManagementPoint MANAGEMENT_POINT_TYPE = Enums.ManagementPoint.CLIMATECONTROL;
 
     @Test
-    public void startScanTest() {
+    public void urlsAndCommandsAreCreated() {
         assertEquals("https://api.onecta.daikineurope.com/v1/gateway-devices/1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6",
                 OnectaProperties.getBaseUrl(UNIT_ID));
         assertEquals("https://api.onecta.daikineurope.com/v1/gateway-devices", OnectaProperties.getBaseUrl(""));
