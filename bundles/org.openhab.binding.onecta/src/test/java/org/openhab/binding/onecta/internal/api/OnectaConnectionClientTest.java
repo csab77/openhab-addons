@@ -320,14 +320,6 @@ public class OnectaConnectionClientTest {
     }
 
     @Test
-    public void closeKeepsTheTokens() {
-        client.close();
-
-        verify(tokenRefresher).release(HANDLE_A);
-        verify(tokenRefresher, never()).removeTokensFromStorage(any());
-    }
-
-    @Test
     public void commandIsRepeatedWithItsBodyAfterATokenRefresh() throws Exception {
         respondWith(401, "");
         respondWith(204, "");
@@ -372,6 +364,28 @@ public class OnectaConnectionClientTest {
         assertTrue(interruptPreserved.get());
         assertEquals(1, requests.size());
         verify(tokenRefresher, never()).refreshToken(any());
+    }
+
+    @Test
+    public void nextPollWaitsForTheRunningOne() throws Exception {
+        respondWith(200, "[{\"_id\":\"1\"}]");
+        respondWith(200, "[{\"_id\":\"2\"}]");
+        Thread nextPoll = new Thread(() -> assertDoesNotThrow(client::refreshUnitsData));
+        AtomicBoolean waited = new AtomicBoolean();
+        when(tokenRefresher.getAccessTokenFromStorage(HANDLE_A)).thenAnswer(invocation -> {
+            nextPoll.start();
+            while (nextPoll.isAlive() && nextPoll.getState() != Thread.State.BLOCKED) {
+                Thread.onSpinWait();
+            }
+            waited.set(nextPoll.isAlive());
+            return Optional.of("tokenA");
+        }).thenReturn(Optional.of("tokenA"));
+
+        client.refreshUnitsData();
+        nextPoll.join();
+
+        assertTrue(waited.get());
+        assertEquals(List.of("2"), unitIds(client));
     }
 
     @Test

@@ -13,7 +13,6 @@
 package org.openhab.binding.onecta.internal.oauth2.auth;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import java.io.IOException;
@@ -103,14 +102,6 @@ public class OpenHabOAuthTokenRefresherTest {
         OAuthException exception = assertThrows(OAuthException.class, () -> tokenRefresher.refreshToken(HANDLE));
 
         assertFalse(exception instanceof TransientOAuthException);
-    }
-
-    @Test
-    public void releaseKeepsTheTokens() {
-        tokenRefresher.release(HANDLE);
-
-        verify(oauthFactory).ungetOAuthService(HANDLE);
-        verify(oauthFactory, never()).deleteServiceAndAccessToken(any());
     }
 
     @Test

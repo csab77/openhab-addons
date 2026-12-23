@@ -75,6 +75,7 @@ public class OnectaConnectionClient {
     private volatile Units units = new Units(List.of());
     // guards the replacement of the units, so that no accepted change gets lost
     private final Object unitsLock = new Object();
+    private final Object pollLock = new Object();
     private final AcceptedChanges acceptedChanges = new AcceptedChanges();
     private final HttpClient httpClient;
     private final OAuthTokenRefresher tokenRefresher;
@@ -114,13 +115,6 @@ public class OnectaConnectionClient {
     }
 
     /**
-     * Releases the resources of the authorization. The tokens are kept.
-     */
-    public void close() {
-        tokenRefresher.release(serviceHandle);
-    }
-
-    /**
      * Ends the waiting time after an exceeded rate limit, because the limit applies to the application that was used
      * for the pairing.
      */
@@ -128,7 +122,16 @@ public class OnectaConnectionClient {
         blockedUntil = null;
     }
 
+    /**
+     * Polls the units. Successive polls do not overtake each other, e.g. if the account is paired during a poll.
+     */
     public void refreshUnitsData() throws DaikinCommunicationException {
+        synchronized (pollLock) {
+            pollUnits();
+        }
+    }
+
+    private void pollUnits() throws DaikinCommunicationException {
         long polledAt = nanoTime.getAsLong();
         String responseBody = send(HttpMethod.GET, getBaseUrl(""), null);
         try {

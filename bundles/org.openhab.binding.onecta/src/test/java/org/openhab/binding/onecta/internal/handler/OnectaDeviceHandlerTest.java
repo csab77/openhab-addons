@@ -20,6 +20,7 @@ import static org.openhab.binding.onecta.internal.constants.OnectaClimateControl
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Map;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -376,13 +377,24 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         sendCommand(handler, CHANNEL_AC_STREAMER, OnOffType.ON);
         verify(connectionClient, never()).setSetpointLeavingWaterOffset(any(), any(), any(), anyFloat());
         verify(connectionClient, never()).setPowerOnOff(any(), any(), any());
-        verify(connectionClient, never()).setStreamerMode(any(), any(), any());
+        // it is not reported by the unit, so Onecta has to decide
+        verify(connectionClient).setStreamerMode(any(), any(), any());
 
         climateControl.getAsJsonObject("onOffMode").remove("settable");
         unitReports(unit);
         handler.refreshDevice();
         sendCommand(handler, CHANNEL_AC_POWER, OnOffType.ON);
         verify(connectionClient).setPowerOnOff(any(), any(), any());
+    }
+
+    @Test
+    public void unsupportedOperationModeIsRejected() throws Exception {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_HEAT_PUMP);
+
+        sendCommand(handler, CHANNEL_AC_OPERATIONMODE, new StringType("FAN"));
+
+        verify(connectionClient, never()).setCurrentOperationMode(any(), any(), any());
+        assertEquals(new StringType("COLD"), updatedStates().get(CHANNEL_AC_OPERATIONMODE));
     }
 
     private static JsonObject setpoint(JsonObject unit, String name) {
@@ -707,6 +719,22 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
     }
 
     @Test
+    public void currentYearStartsWithTheFirstPeriod() {
+        Float[] monthly = new Float[24];
+        Arrays.fill(monthly, 1f);
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+
+        assertEquals(new QuantityType<>("12 kWh"),
+                handler.getCurrentYearConsumption(monthly, Instant.parse("2026-12-31T22:59:00Z")));
+        assertEquals(new QuantityType<>("0 kWh"),
+                handler.getCurrentYearConsumption(monthly, Instant.parse("2026-12-31T23:00:00Z")));
+        assertEquals(new QuantityType<>("12 kWh"),
+                handler.getCurrentYearConsumption(monthly, Instant.parse("2027-01-01T01:00:00Z")));
+        assertEquals(new QuantityType<>("12 kWh"),
+                handler.getCurrentYearConsumption(monthly, Instant.parse("2027-01-01T23:00:00Z")));
+    }
+
+    @Test
     public void currentDayIsTheDayTheDataWasReceived() {
         Float[] weekly = new Float[14];
         for (int i = 0; i < weekly.length; i++) {
@@ -718,8 +746,12 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         // Sunday and Monday in the time zone of openHAB
         assertEquals(new QuantityType<>("13 kWh"),
                 handler.getCurrentDayConsumption(weekly, Instant.parse("2026-12-20T22:59:00Z")));
-        assertEquals(new QuantityType<>("7 kWh"),
+        assertEquals(new QuantityType<>("0 kWh"),
                 handler.getCurrentDayConsumption(weekly, Instant.parse("2026-12-20T23:00:00Z")));
+        assertEquals(new QuantityType<>("7 kWh"),
+                handler.getCurrentDayConsumption(weekly, Instant.parse("2026-12-21T01:00:00Z")));
+        assertEquals(new QuantityType<>("8 kWh"),
+                handler.getCurrentDayConsumption(weekly, Instant.parse("2026-12-21T23:00:00Z")));
         assertEquals(UnDefType.UNDEF, handler.getCurrentDayConsumption(weekly, null));
     }
 

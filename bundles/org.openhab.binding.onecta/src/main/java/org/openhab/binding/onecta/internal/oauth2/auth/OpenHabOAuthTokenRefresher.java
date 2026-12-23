@@ -92,11 +92,6 @@ public final class OpenHabOAuthTokenRefresher implements OAuthTokenRefresher {
         oauthFactory.deleteServiceAndAccessToken(serviceHandle);
     }
 
-    @Override
-    public void release(String serviceHandle) {
-        oauthFactory.ungetOAuthService(serviceHandle);
-    }
-
     @FunctionalInterface
     private interface TokenRequest {
         @Nullable

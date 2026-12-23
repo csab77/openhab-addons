@@ -347,9 +347,13 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
         if (receivedAt == null) {
             return UnDefType.UNDEF;
         }
-        int index = 7 + receivedAt.atZone(timeZoneProvider.getTimeZone()).getDayOfWeek().getValue() - 1;
-        return weekly == null || weekly.length <= index ? UnDefType.UNDEF
-                : TypeHandler.quantityType(weekly[index], Units.KILOWATT_HOUR);
+        ZonedDateTime dateTime = receivedAt.atZone(timeZoneProvider.getTimeZone());
+        int day = dateTime.getDayOfWeek().getValue() - 1;
+        if (weekly == null || weekly.length <= 7 + day) {
+            return UnDefType.UNDEF;
+        }
+        return TypeHandler.quantityType(day == 0 && isFirstPeriodOfDay(dateTime) ? Float.valueOf(0) : weekly[7 + day],
+                Units.KILOWATT_HOUR);
     }
 
     /**
@@ -361,7 +365,8 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
             return UnDefType.UNDEF;
         }
         double total = 0;
-        if (!isFirstPeriodOfYear(receivedAt.atZone(timeZoneProvider.getTimeZone()))) {
+        ZonedDateTime dateTime = receivedAt.atZone(timeZoneProvider.getTimeZone());
+        if (dateTime.getDayOfYear() > 1 || !isFirstPeriodOfDay(dateTime)) {
             for (int i = 12; i < 24; i++) {
                 Float consumption = monthly[i];
                 if (consumption != null) {
@@ -373,11 +378,11 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
     }
 
     /**
-     * Onecta records the consumption in periods of two hours. Before the first one of the year is complete, the values
-     * may still be those of the former year.
+     * Onecta records the consumption in periods of two hours. Until the first one is complete, there is no consumption
+     * of the day. On the first day of a week or year, the values may still be those of the former one.
      */
-    private static boolean isFirstPeriodOfYear(ZonedDateTime dateTime) {
-        return dateTime.getDayOfYear() == 1 && dateTime.getHour() < 2;
+    private static boolean isFirstPeriodOfDay(ZonedDateTime dateTime) {
+        return dateTime.getHour() < 2;
     }
 
     /**

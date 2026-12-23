@@ -22,10 +22,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -221,6 +224,34 @@ public class OnectaBridgeHandlerTest {
 
     private static Unit unit(String json) {
         return Objects.requireNonNull(new Gson().fromJson(json, Unit.class));
+    }
+
+    @Test
+    @Timeout(30)
+    public void runningPollIsNotInterrupted() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch disposed = new CountDownLatch(1);
+        CompletableFuture<Boolean> interrupted = new CompletableFuture<>();
+        doAnswer(invocation -> {
+            started.countDown();
+            try {
+                disposed.await();
+                interrupted.complete(false);
+            } catch (InterruptedException e) {
+                interrupted.complete(true);
+            }
+            return null;
+        }).when(onectaConnectionClientMock).refreshUnitsData();
+        handler.initialize();
+        started.await();
+        clearInvocations(callbackMock);
+
+        // does not wait for the poll
+        handler.dispose();
+        disposed.countDown();
+
+        assertFalse(interrupted.get(), "a new refresh token could get lost");
+        verify(callbackMock, never()).statusUpdated(any(), any());
     }
 
     @Test

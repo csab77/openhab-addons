@@ -56,11 +56,4 @@ public interface OAuthTokenRefresher {
      * @param serviceHandle The service handle identifying the internal OAuth configuration.
      */
     void removeTokensFromStorage(String serviceHandle);
-
-    /**
-     * Releases the resources kept for the given service handle. The tokens stay in the persistent storage.
-     *
-     * @param serviceHandle The service handle identifying the internal OAuth configuration.
-     */
-    void release(String serviceHandle);
 }

@@ -104,7 +104,7 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
     public void dispose() {
         logger.debug("Handler disposed.");
         stopPolling();
-        onectaConnectionClient.close();
+        super.dispose();
     }
 
     /**
@@ -128,7 +128,9 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
         pollingGeneration++;
         ScheduledFuture<?> pollingJob = this.pollingJob;
         if (pollingJob != null) {
-            pollingJob.cancel(true);
+            // An interruption could lose a new refresh token that Onecta has already issued. For the same reason the
+            // OAuth service is not released, which would close it immediately. It does not keep any resources.
+            pollingJob.cancel(false);
             this.pollingJob = null;
         }
     }

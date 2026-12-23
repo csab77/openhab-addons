@@ -118,19 +118,20 @@ public class DataTransportService {
     }
 
     /**
-     * Commands that the unit does not support would only waste one of the few requests per day.
+     * Commands that the unit does not support would only waste one of the few requests per day. If the unit does not
+     * report the setting, the decision is left to Onecta.
      */
-    private void requireSettable(Function<ManagementPoint, @Nullable GatewaySubValueString> selector, String name)
-            throws DaikinCommandRejectedException {
+    private void requireSettable(Function<ManagementPoint, @Nullable GatewaySubValueString> selector, String value,
+            String name) throws DaikinCommandRejectedException {
         ManagementPoint managementPoint = getManagementPoint(managementPointType);
         if (managementPoint == null) {
             throw new DaikinCommandRejectedException("There is no data of unit " + unitId);
         }
         GatewaySubValueString setting = selector.apply(managementPoint);
-        if (setting == null) {
-            throw new DaikinCommandRejectedException("The unit has no " + name);
+        if (setting != null) {
+            requireSettable(setting.isSettable(), name);
+            requireSupportedValue(setting.getValues(), value, name);
         }
-        requireSettable(setting.isSettable(), name);
     }
 
     private static void requireSettable(boolean isSettable, String name) throws DaikinCommandRejectedException {
@@ -223,7 +224,7 @@ public class DataTransportService {
     }
 
     public void setCurrentOperationMode(Enums.OperationMode value) throws DaikinCommunicationException {
-        requireSettable(ManagementPoint::getOperationMode, "operation mode");
+        requireSettable(ManagementPoint::getOperationMode, value.getValue(), "operation mode");
         getConnectionClient().setCurrentOperationMode(unitId, getEmbeddedId(), value);
         applyAcceptedValue(ManagementPoint::getOperationMode, value.getValue());
     }
@@ -358,10 +359,14 @@ public class DataTransportService {
             throw new DaikinCommandRejectedException("The unit has no " + name + " in the current operation mode");
         }
         requireSettable(setting.isSettable(), name);
-        String[] supportedValues = setting.getValues();
+        requireSupportedValue(setting.getValues(), value, name);
+    }
+
+    private static void requireSupportedValue(String @Nullable [] supportedValues, String value, String name)
+            throws DaikinCommandRejectedException {
         if (supportedValues != null && !List.of(supportedValues).contains(value)) {
             throw new DaikinCommandRejectedException(
-                    "The unit does not support the " + name + " \"" + value + "\" in the current operation mode");
+                    "The unit currently does not support the " + name + " \"" + value + "\"");
         }
     }
 
@@ -394,13 +399,13 @@ public class DataTransportService {
     }
 
     public void setPowerOnOff(Enums.OnOff value) throws DaikinCommunicationException {
-        requireSettable(ManagementPoint::getOnOffMode, "power switch");
+        requireSettable(ManagementPoint::getOnOffMode, value.getValue(), "power switch");
         getConnectionClient().setPowerOnOff(unitId, getEmbeddedId(), value);
         applyAcceptedValue(ManagementPoint::getOnOffMode, value.getValue());
     }
 
     public void setPowerfulModeOnOff(Enums.OnOff value) throws DaikinCommunicationException {
-        requireSettable(ManagementPoint::getPowerfulMode, "powerful mode");
+        requireSettable(ManagementPoint::getPowerfulMode, value.getValue(), "powerful mode");
         getConnectionClient().setPowerfulModeOnOff(unitId, getEmbeddedId(), value);
         applyAcceptedValue(ManagementPoint::getPowerfulMode, value.getValue());
     }
@@ -413,7 +418,7 @@ public class DataTransportService {
     }
 
     public void setEconoMode(Enums.OnOff value) throws DaikinCommunicationException {
-        requireSettable(ManagementPoint::getEconoMode, "econo mode");
+        requireSettable(ManagementPoint::getEconoMode, value.getValue(), "econo mode");
         getConnectionClient().setEconoMode(unitId, getEmbeddedId(), value);
         applyAcceptedValue(ManagementPoint::getEconoMode, value.getValue());
     }
@@ -619,7 +624,7 @@ public class DataTransportService {
     }
 
     public void setStreamerMode(Enums.OnOff value) throws DaikinCommunicationException {
-        requireSettable(ManagementPoint::getStreamerMode, "streamer");
+        requireSettable(ManagementPoint::getStreamerMode, value.getValue(), "streamer");
         getConnectionClient().setStreamerMode(unitId, getEmbeddedId(), value);
         applyAcceptedValue(ManagementPoint::getStreamerMode, value.getValue());
     }

@@ -55,7 +55,7 @@ Therefore, the value of an accepted command takes precedence over the polled one
 ## Channels
 
 Channels that a unit does not support have the state `UNDEF`.
-Commands for them, and for settings that the unit reports as read-only, are rejected.
+Commands for settings that the unit reports as read-only and values that it does not support are rejected.
 If a heat pump has several heating zones, the binding only supports the first one.
 
 ### Channels of `climate-control`
