@@ -128,16 +128,16 @@ The Channels have the type `Number:Energy` and are read-only.
 The hot water tank only has the Channels for heating.
 For cooling, replace `heating` with `cooling` in the names of the group and of the Channel.
 
-| Channel                                                     | Description                                            |
-|-------------------------------------------------------------|--------------------------------------------------------|
-| `consumption-data-heating#energy-heating-current-day`       | Total of today                                         |
-| `consumption-data-heating#energy-heating-current-year`      | Total of the current year                              |
-| `consumption-data-heating#energy-heating-day-0` to `-11`    | Yesterday in intervals of two hours, starting at 00:00 |
-| `consumption-data-heating#energy-heating-day-12` to `-23`   | Today in intervals of two hours, starting at 00:00     |
-| `consumption-data-heating#energy-heating-week-0` to `-6`    | Last week, Monday to Sunday                            |
-| `consumption-data-heating#energy-heating-week-7` to `-13`   | Current week, Monday to Sunday                         |
-| `consumption-data-heating#energy-heating-month-0` to `-11`  | Last year, January to December                         |
-| `consumption-data-heating#energy-heating-month-12` to `-23` | Current year, January to December                      |
+| Channel                                                     | Description                                                 |
+|-------------------------------------------------------------|-------------------------------------------------------------|
+| `consumption-data-heating#energy-heating-current-day`       | Total of today, `0` until Onecta reports the first interval |
+| `consumption-data-heating#energy-heating-current-year`      | Total of the current year                                   |
+| `consumption-data-heating#energy-heating-day-0` to `-11`    | Yesterday in intervals of two hours, starting at 00:00      |
+| `consumption-data-heating#energy-heating-day-12` to `-23`   | Today in intervals of two hours, starting at 00:00          |
+| `consumption-data-heating#energy-heating-week-0` to `-6`    | Last week, Monday to Sunday                                 |
+| `consumption-data-heating#energy-heating-week-7` to `-13`   | Current week, Monday to Sunday                              |
+| `consumption-data-heating#energy-heating-month-0` to `-11`  | Last year, January to December                              |
+| `consumption-data-heating#energy-heating-month-12` to `-23` | Current year, January to December                           |
 
 ## Pairing the Account
 

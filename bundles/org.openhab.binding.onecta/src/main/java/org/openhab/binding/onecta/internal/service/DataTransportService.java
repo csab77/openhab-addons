@@ -28,6 +28,7 @@ import org.openhab.binding.onecta.internal.api.Enums;
 import org.openhab.binding.onecta.internal.api.OnectaConnectionClient;
 import org.openhab.binding.onecta.internal.api.dto.units.ActionTypesModes;
 import org.openhab.binding.onecta.internal.api.dto.units.AutoFanSpeed;
+import org.openhab.binding.onecta.internal.api.dto.units.Consumption;
 import org.openhab.binding.onecta.internal.api.dto.units.ConsumptionData;
 import org.openhab.binding.onecta.internal.api.dto.units.ConsumptionDataValue;
 import org.openhab.binding.onecta.internal.api.dto.units.Electrical;
@@ -42,9 +43,8 @@ import org.openhab.binding.onecta.internal.api.dto.units.GatewaySubValueBoolean;
 import org.openhab.binding.onecta.internal.api.dto.units.GatewaySubValueInteger;
 import org.openhab.binding.onecta.internal.api.dto.units.GatewaySubValueString;
 import org.openhab.binding.onecta.internal.api.dto.units.HolidayMode;
-import org.openhab.binding.onecta.internal.api.dto.units.IconID;
-import org.openhab.binding.onecta.internal.api.dto.units.Ing;
 import org.openhab.binding.onecta.internal.api.dto.units.ManagementPoint;
+import org.openhab.binding.onecta.internal.api.dto.units.NumericValue;
 import org.openhab.binding.onecta.internal.api.dto.units.OperationModeSettings;
 import org.openhab.binding.onecta.internal.api.dto.units.SensoryData;
 import org.openhab.binding.onecta.internal.api.dto.units.SensoryDataValue;
@@ -426,13 +426,13 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    private @Nullable IconID getSetpoint(Function<Setpoints, @Nullable IconID> selector) {
+    private @Nullable NumericValue getSetpoint(Function<Setpoints, @Nullable NumericValue> selector) {
         ManagementPoint managementPoint = getManagementPoint(managementPointType);
         return managementPoint == null ? null : getSetpoint(managementPoint, getCurrentOperationMode(), selector);
     }
 
-    private static @Nullable IconID getSetpoint(ManagementPoint managementPoint,
-            Enums.@Nullable OperationMode operationMode, Function<Setpoints, @Nullable IconID> selector) {
+    private static @Nullable NumericValue getSetpoint(ManagementPoint managementPoint,
+            Enums.@Nullable OperationMode operationMode, Function<Setpoints, @Nullable NumericValue> selector) {
         return Optional.ofNullable(managementPoint.getTemperatureControl()) //
                 .map(TemperatureControl::getValue) //
                 .map(TemperatureControlValue::getOperationModes) //
@@ -447,7 +447,8 @@ public class DataTransportService {
      *
      * @throws DaikinCommandRejectedException if the setpoint is not available or the temperature is out of range
      */
-    private static float toSetpoint(@Nullable IconID setpoint, float value) throws DaikinCommandRejectedException {
+    private static float toSetpoint(@Nullable NumericValue setpoint, float value)
+            throws DaikinCommandRejectedException {
         if (setpoint == null) {
             throw new DaikinCommandRejectedException("The unit has no such setpoint in the current operation mode");
         }
@@ -468,25 +469,25 @@ public class DataTransportService {
     }
 
     private void applyAcceptedSetpoint(Enums.OperationMode operationMode,
-            Function<Setpoints, @Nullable IconID> selector, float value) throws DaikinCommandRejectedException {
+            Function<Setpoints, @Nullable NumericValue> selector, float value) throws DaikinCommandRejectedException {
         applyAcceptedChange(
                 managementPoint -> Optional.ofNullable(getSetpoint(managementPoint, operationMode, selector))
                         .ifPresent(setpoint -> setpoint.setValue(value)));
     }
 
-    private static @Nullable Number valueOf(@Nullable IconID setpoint) {
+    private static @Nullable Number valueOf(@Nullable NumericValue setpoint) {
         return setpoint == null ? null : setpoint.getValue();
     }
 
-    private static @Nullable Number minOf(@Nullable IconID setpoint) {
+    private static @Nullable Number minOf(@Nullable NumericValue setpoint) {
         return setpoint == null ? null : setpoint.getMinValue();
     }
 
-    private static @Nullable Number maxOf(@Nullable IconID setpoint) {
+    private static @Nullable Number maxOf(@Nullable NumericValue setpoint) {
         return setpoint == null ? null : setpoint.getMaxValue();
     }
 
-    private static @Nullable Number stepOf(@Nullable IconID setpoint) {
+    private static @Nullable Number stepOf(@Nullable NumericValue setpoint) {
         return setpoint == null ? null : setpoint.getStepValue();
     }
 
@@ -563,7 +564,7 @@ public class DataTransportService {
                 .map(ManagementPoint::getSensoryData)//
                 .map(SensoryData::getValue)//
                 .map(SensoryDataValue::getRoomTemperature)//
-                .map(IconID::getValue).orElse(null);
+                .map(NumericValue::getValue).orElse(null);
     }
 
     public @Nullable Number getLeavingWaterTemperature() {
@@ -571,7 +572,7 @@ public class DataTransportService {
                 .map(ManagementPoint::getSensoryData)//
                 .map(SensoryData::getValue)//
                 .map(SensoryDataValue::getLeavingWaterTemperature)//
-                .map(IconID::getValue).orElse(null);
+                .map(NumericValue::getValue).orElse(null);
     }
 
     public @Nullable Number getTankTemperature() {
@@ -579,7 +580,7 @@ public class DataTransportService {
                 .map(ManagementPoint::getSensoryData)//
                 .map(SensoryData::getValue)//
                 .map(SensoryDataValue::getTankTemperature)//
-                .map(IconID::getValue).orElse(null);
+                .map(NumericValue::getValue).orElse(null);
     }
 
     public @Nullable Number getIndoorHumidity() {
@@ -587,7 +588,7 @@ public class DataTransportService {
                 .map(ManagementPoint::getSensoryData)//
                 .map(SensoryData::getValue)//
                 .map(SensoryDataValue::getRoomHumidity)//
-                .map(IconID::getValue).orElse(null);
+                .map(NumericValue::getValue).orElse(null);
     }
 
     public @Nullable ZonedDateTime getTimeStamp() {
@@ -609,7 +610,7 @@ public class DataTransportService {
                 .map(ManagementPoint::getSensoryData)//
                 .map(SensoryData::getValue)//
                 .map(SensoryDataValue::getOutdoorTemperature)//
-                .map(IconID::getValue)//
+                .map(NumericValue::getValue)//
                 .orElse(null);
     }
 
@@ -646,7 +647,7 @@ public class DataTransportService {
                 .map(ConsumptionData::getValue)//
                 .map(ConsumptionDataValue::getElectrical)//
                 .map(Electrical::getCooling)//
-                .map(Ing::getDay)//
+                .map(Consumption::getDay)//
                 .orElse(null);
     }
 
@@ -656,7 +657,7 @@ public class DataTransportService {
                 .map(ConsumptionData::getValue)//
                 .map(ConsumptionDataValue::getElectrical)//
                 .map(Electrical::getCooling)//
-                .map(Ing::getWeek)//
+                .map(Consumption::getWeek)//
                 .orElse(null);
     }
 
@@ -666,7 +667,7 @@ public class DataTransportService {
                 .map(ConsumptionData::getValue)//
                 .map(ConsumptionDataValue::getElectrical)//
                 .map(Electrical::getCooling)//
-                .map(Ing::getMonth)//
+                .map(Consumption::getMonth)//
                 .orElse(null);
     }
 
@@ -676,7 +677,7 @@ public class DataTransportService {
                 .map(ConsumptionData::getValue)//
                 .map(ConsumptionDataValue::getElectrical)//
                 .map(Electrical::getHeating)//
-                .map(Ing::getDay)//
+                .map(Consumption::getDay)//
                 .orElse(null);
     }
 
@@ -686,7 +687,7 @@ public class DataTransportService {
                 .map(ConsumptionData::getValue)//
                 .map(ConsumptionDataValue::getElectrical)//
                 .map(Electrical::getHeating)//
-                .map(Ing::getWeek)//
+                .map(Consumption::getWeek)//
                 .orElse(null);
     }
 
@@ -696,7 +697,7 @@ public class DataTransportService {
                 .map(ConsumptionData::getValue)//
                 .map(ConsumptionDataValue::getElectrical)//
                 .map(Electrical::getHeating)//
-                .map(Ing::getMonth)//
+                .map(Consumption::getMonth)//
                 .orElse(null);
     }
 

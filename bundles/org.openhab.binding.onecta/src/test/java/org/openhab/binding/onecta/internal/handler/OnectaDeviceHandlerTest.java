@@ -741,40 +741,66 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
     }
 
     @Test
-    public void currentYearStartsWithTheFirstPeriod() {
-        Float[] monthly = new Float[24];
-        Arrays.fill(monthly, 1f);
+    public void currentYearDoesNotStartWithTheFormerOne() {
+        Float[] formerYear = new Float[24];
+        Arrays.fill(formerYear, 1f);
+        Float[] newYear = new Float[24];
+        Arrays.fill(newYear, 0f);
+        newYear[12] = 0.5f;
         OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
 
-        assertEquals(new QuantityType<>("12 kWh"),
-                handler.getCurrentYearConsumption(monthly, Instant.parse("2026-12-31T22:59:00Z")));
-        assertEquals(new QuantityType<>("0 kWh"),
-                handler.getCurrentYearConsumption(monthly, Instant.parse("2026-12-31T23:00:00Z")));
-        assertEquals(new QuantityType<>("12 kWh"),
-                handler.getCurrentYearConsumption(monthly, Instant.parse("2027-01-01T01:00:00Z")));
-        assertEquals(new QuantityType<>("12 kWh"),
-                handler.getCurrentYearConsumption(monthly, Instant.parse("2027-01-01T23:00:00Z")));
+        // the times are one hour later in the time zone of openHAB
+        assertCurrentYear("12 kWh", handler, formerYear, "2026-12-31T22:59:00Z");
+        assertCurrentYear("0 kWh", handler, formerYear, "2026-12-31T23:00:00Z");
+        assertCurrentYear("0 kWh", handler, formerYear, "2027-01-01T02:59:00Z");
+        assertCurrentYear("0.5 kWh", handler, newYear, "2027-01-01T01:30:00Z");
+        assertCurrentYear("0.5 kWh", handler, newYear, "2027-01-01T03:00:00Z");
+        assertCurrentYear("12 kWh", handler, formerYear, "2027-12-31T01:00:00Z");
+    }
+
+    private static void assertCurrentYear(String expected, OnectaDeviceHandler handler, Float[] monthly, String time) {
+        assertEquals(new QuantityType<>(expected), handler.getCurrentYearConsumption(monthly, Instant.parse(time)));
     }
 
     @Test
     public void currentDayIsTheDayTheDataWasReceived() {
-        Float[] weekly = new Float[14];
-        for (int i = 0; i < weekly.length; i++) {
-            weekly[i] = (float) i;
+        Float[] formerWeek = new Float[14];
+        for (int i = 0; i < formerWeek.length; i++) {
+            formerWeek[i] = (float) i;
         }
-
+        Float[] newWeek = Arrays.copyOf(Arrays.copyOf(formerWeek, 8), 14);
+        Float[] emptyWeek = Arrays.copyOf(formerWeek, 14);
+        Arrays.fill(emptyWeek, 7, 14, null);
         OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
 
-        // Sunday and Monday in the time zone of openHAB
-        assertEquals(new QuantityType<>("13 kWh"),
-                handler.getCurrentDayConsumption(weekly, Instant.parse("2026-12-20T22:59:00Z")));
-        assertEquals(new QuantityType<>("0 kWh"),
-                handler.getCurrentDayConsumption(weekly, Instant.parse("2026-12-20T23:00:00Z")));
-        assertEquals(new QuantityType<>("7 kWh"),
-                handler.getCurrentDayConsumption(weekly, Instant.parse("2026-12-21T01:00:00Z")));
-        assertEquals(new QuantityType<>("8 kWh"),
-                handler.getCurrentDayConsumption(weekly, Instant.parse("2026-12-21T23:00:00Z")));
-        assertEquals(UnDefType.UNDEF, handler.getCurrentDayConsumption(weekly, null));
+        // Sunday and Monday, the times are one hour later in the time zone of openHAB
+        assertCurrentDay("13 kWh", handler, formerWeek, "2026-12-20T22:59:00Z");
+        assertCurrentDay("0 kWh", handler, formerWeek, "2026-12-20T23:00:00Z");
+        assertCurrentDay("0 kWh", handler, formerWeek, "2026-12-21T02:59:00Z");
+        assertCurrentDay("0 kWh", handler, emptyWeek, "2026-12-21T01:30:00Z");
+        assertCurrentDay("7 kWh", handler, newWeek, "2026-12-21T01:30:00Z");
+        assertCurrentDay("7 kWh", handler, newWeek, "2026-12-21T03:00:00Z");
+        // Tuesday
+        assertCurrentDay("0 kWh", handler, newWeek, "2026-12-21T23:00:00Z");
+        assertCurrentDay("8 kWh", handler, formerWeek, "2026-12-22T01:00:00Z");
+        assertEquals(UnDefType.UNDEF, handler.getCurrentDayConsumption(newWeek, Instant.parse("2026-12-22T03:00:00Z")));
+        assertEquals(UnDefType.UNDEF, handler.getCurrentDayConsumption(newWeek, null));
+    }
+
+    private static void assertCurrentDay(String expected, OnectaDeviceHandler handler, Float[] weekly, String time) {
+        assertEquals(new QuantityType<>(expected), handler.getCurrentDayConsumption(weekly, Instant.parse(time)));
+    }
+
+    @Test
+    public void failedCommandKeepsTheStatusOfTheBridge() throws Exception {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+        when(bridge.getStatus()).thenReturn(ThingStatus.OFFLINE);
+        handler.bridgeStatusChanged(new ThingStatusInfo(ThingStatus.OFFLINE, ThingStatusDetail.NONE, null));
+        doThrow(new DaikinCommunicationException("no route")).when(connectionClient).setPowerOnOff(any(), any(), any());
+
+        sendCommand(handler, CHANNEL_AC_POWER, OnOffType.ON);
+
+        assertEquals(ThingStatusDetail.BRIDGE_OFFLINE, lastStatusDetail());
     }
 
     @Test

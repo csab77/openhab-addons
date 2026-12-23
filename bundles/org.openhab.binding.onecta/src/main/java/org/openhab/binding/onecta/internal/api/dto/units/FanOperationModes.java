@@ -39,12 +39,4 @@ public class FanOperationModes {
         }
         return null;
     }
-
-    public FanOnlyClass getHeating() {
-        return heating;
-    }
-
-    public FanOnlyClass getCooling() {
-        return cooling;
-    }
 }

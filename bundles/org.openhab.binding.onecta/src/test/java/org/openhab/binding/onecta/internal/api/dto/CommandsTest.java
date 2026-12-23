@@ -43,7 +43,5 @@ public class CommandsTest {
                 mapper.toJson(new CommandString("test", "Sample context")));
 
         assertEquals("{\"value\":\"off\"}", mapper.toJson(new CommandOnOff(Enums.OnOff.OFF)));
-        assertEquals("{\"value\":\"on\",\"path\":\"Sample context\"}",
-                mapper.toJson(new CommandOnOff(Enums.OnOff.ON, "Sample context")));
     }
 }

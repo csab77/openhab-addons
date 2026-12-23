@@ -21,7 +21,6 @@ public class FanSpeedFixed {
     private Integer maxValue;
     private Integer minValue;
     private Integer stepValue;
-    private String unit;
 
     /**
      * @return whether commands are allowed, which is assumed if Onecta does not state anything
@@ -48,9 +47,5 @@ public class FanSpeedFixed {
 
     public Integer getStepValue() {
         return stepValue;
-    }
-
-    public String getUnit() {
-        return unit;
     }
 }

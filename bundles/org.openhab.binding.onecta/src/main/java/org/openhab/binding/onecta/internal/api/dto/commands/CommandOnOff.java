@@ -20,14 +20,7 @@ import org.openhab.binding.onecta.internal.api.Enums;
 public class CommandOnOff {
     public String value;
 
-    public String path;
-
     public CommandOnOff(Enums.OnOff value) {
         this.value = value.getValue();
-    }
-
-    public CommandOnOff(Enums.OnOff value, String path) {
-        this.value = value.getValue();
-        this.path = path;
     }
 }

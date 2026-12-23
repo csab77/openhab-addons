@@ -16,29 +16,29 @@ package org.openhab.binding.onecta.internal.api.dto.units;
  * @author Alexander Drent - Initial contribution
  */
 public class SensoryDataValue {
-    private IconID roomTemperature;
-    private IconID roomHumidity;
-    private IconID outdoorTemperature;
-    private IconID leavingWaterTemperature;
-    private IconID tankTemperature;
+    private NumericValue roomTemperature;
+    private NumericValue roomHumidity;
+    private NumericValue outdoorTemperature;
+    private NumericValue leavingWaterTemperature;
+    private NumericValue tankTemperature;
 
-    public IconID getRoomTemperature() {
+    public NumericValue getRoomTemperature() {
         return roomTemperature;
     }
 
-    public IconID getRoomHumidity() {
+    public NumericValue getRoomHumidity() {
         return roomHumidity;
     }
 
-    public IconID getOutdoorTemperature() {
+    public NumericValue getOutdoorTemperature() {
         return outdoorTemperature;
     }
 
-    public IconID getLeavingWaterTemperature() {
+    public NumericValue getLeavingWaterTemperature() {
         return leavingWaterTemperature;
     }
 
-    public IconID getTankTemperature() {
+    public NumericValue getTankTemperature() {
         return tankTemperature;
     }
 }

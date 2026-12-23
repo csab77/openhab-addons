@@ -15,9 +15,11 @@ package org.openhab.binding.onecta.internal.api.dto.units;
 import com.google.gson.annotations.SerializedName;
 
 /**
+ * The energy consumption of heating or cooling in several resolutions.
+ *
  * @author Alexander Drent - Initial contribution
  */
-public class Ing {
+public class Consumption {
     @SerializedName("d")
     private Float[] day;
     @SerializedName("w")

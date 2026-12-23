@@ -16,13 +16,8 @@ package org.openhab.binding.onecta.internal.api.dto.units;
  * @author Alexander Drent - Initial contribution
  */
 public class HolidayMode {
-    private String ref;
     private boolean settable;
     private HolidayModeValue value;
-
-    public String getRef() {
-        return ref;
-    }
 
     public boolean isSettable() {
         return settable;
