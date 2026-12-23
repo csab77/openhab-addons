@@ -177,9 +177,14 @@ public class DeviceDiscoveryServiceTest {
 
         assertTrue(discoveredResults().containsKey(new ThingUID(THING_TYPE_CLIMATECONTROL, BRIDGE_UID, REGULAR_UNIT)));
 
+        listener.getValue().run();
+        verify(discoveryListenerMock, never()).thingRemoved(any(), any());
+
         when(bridgeHandlerMock.getUnits()).thenReturn(List.of());
         listener.getValue().run();
-        verify(discoveryListenerMock).removeOlderResults(eq(discoveryService), any(), any(), eq(BRIDGE_UID));
+        verify(discoveryListenerMock).thingRemoved(discoveryService,
+                new ThingUID(THING_TYPE_CLIMATECONTROL, BRIDGE_UID, REGULAR_UNIT));
+        verify(discoveryListenerMock, never()).removeOlderResults(any(), any(), any(), any());
 
         discoveryService.stopBackgroundDiscovery();
         verify(bridgeHandlerMock).setUnitsListener(null);

@@ -28,6 +28,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openhab.binding.onecta.internal.oauth2.auth.OAuthException;
+import org.openhab.binding.onecta.internal.oauth2.auth.OpenHabOAuthTokenRefresher;
 import org.openhab.binding.onecta.internal.oauth2.config.exception.NoOngoingAuthorizationException;
 import org.openhab.core.auth.client.oauth2.AccessTokenResponse;
 import org.openhab.core.auth.client.oauth2.OAuthClientService;
@@ -60,7 +61,8 @@ public class OAuthAuthorizationHandlerImplTest {
         lenient().when(temporaryService.getAuthorizationUrl(eq(REDIRECT_URI), any(), any())).thenReturn(LOGIN_URL);
         lenient().when(scheduler.schedule(any(Runnable.class), anyLong(), any()))
                 .thenAnswer(invocation -> mock(ScheduledFuture.class));
-        authorizationHandler = new OAuthAuthorizationHandlerImpl(oauthFactory, scheduler);
+        authorizationHandler = new OAuthAuthorizationHandlerImpl(oauthFactory,
+                new OpenHabOAuthTokenRefresher(oauthFactory), scheduler);
     }
 
     @Test

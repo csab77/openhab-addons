@@ -118,8 +118,8 @@ public class DataTransportService {
     }
 
     /**
-     * Commands that the unit does not support would only waste one of the few requests per day. If the unit does not
-     * report the setting, the decision is left to Onecta.
+     * Commands that the unit does not support would only waste one of the few requests per day. Onecta also rejects
+     * commands for settings that it does not report ("CHARACTERISTIC_MISSING"), even if the Daikin app offers them.
      */
     private void requireSettable(Function<ManagementPoint, @Nullable GatewaySubValueString> selector, String value,
             String name) throws DaikinCommandRejectedException {
@@ -128,10 +128,11 @@ public class DataTransportService {
             throw new DaikinCommandRejectedException("There is no data of unit " + unitId);
         }
         GatewaySubValueString setting = selector.apply(managementPoint);
-        if (setting != null) {
-            requireSettable(setting.isSettable(), name);
-            requireSupportedValue(setting.getValues(), value, name);
+        if (setting == null) {
+            throw new DaikinCommandRejectedException("Onecta does not offer the " + name + " for this unit");
         }
+        requireSettable(setting.isSettable(), name);
+        requireSupportedValue(setting.getValues(), value, name);
     }
 
     private static void requireSettable(boolean isSettable, String name) throws DaikinCommandRejectedException {

@@ -14,6 +14,7 @@ package org.openhab.binding.onecta.internal.oauth2.auth;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -26,7 +27,8 @@ import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
 /**
- * Handles refreshing of OAuth2 tokens managed by the openHAB runtime.
+ * Handles refreshing of OAuth2 tokens managed by the openHAB runtime. The access is synchronized, because a running
+ * refresh would overwrite tokens that are imported or restore tokens that are removed in the meantime.
  *
  * @author Björn Lange - Initial contribution
  */
@@ -41,7 +43,7 @@ public final class OpenHabOAuthTokenRefresher implements OAuthTokenRefresher {
     }
 
     @Override
-    public void refreshToken(String serviceHandle) throws OAuthException {
+    public synchronized void refreshToken(String serviceHandle) throws OAuthException {
         OAuthClientService clientService = oauthFactory.getOAuthClientService(serviceHandle);
         if (clientService == null) {
             throw new OAuthException("The account is not paired.");
@@ -58,7 +60,7 @@ public final class OpenHabOAuthTokenRefresher implements OAuthTokenRefresher {
     }
 
     @Override
-    public Optional<String> getAccessTokenFromStorage(String serviceHandle) throws OAuthException {
+    public synchronized Optional<String> getAccessTokenFromStorage(String serviceHandle) throws OAuthException {
         OAuthClientService clientService = oauthFactory.getOAuthClientService(serviceHandle);
         if (clientService == null) {
             return Optional.empty();
@@ -88,7 +90,17 @@ public final class OpenHabOAuthTokenRefresher implements OAuthTokenRefresher {
     }
 
     @Override
-    public void removeTokensFromStorage(String serviceHandle) {
+    public synchronized void importTokens(Supplier<OAuthClientService> clientService, AccessTokenResponse tokenResponse)
+            throws OAuthException {
+        try {
+            clientService.get().importAccessTokenResponse(tokenResponse);
+        } catch (org.openhab.core.auth.client.oauth2.OAuthException e) {
+            throw new OAuthException("Failed to store the tokens: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public synchronized void removeTokensFromStorage(String serviceHandle) {
         oauthFactory.deleteServiceAndAccessToken(serviceHandle);
     }
 

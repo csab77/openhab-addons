@@ -16,11 +16,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -102,6 +105,37 @@ public class OpenHabOAuthTokenRefresherTest {
         OAuthException exception = assertThrows(OAuthException.class, () -> tokenRefresher.refreshToken(HANDLE));
 
         assertFalse(exception instanceof TransientOAuthException);
+    }
+
+    /**
+     * The refresh stores its tokens at the end, so the tokens of a new pairing have to be stored afterwards.
+     */
+    @Test
+    @Timeout(10)
+    public void newPairingWaitsForARunningRefresh() throws Exception {
+        List<String> storedTokens = new CopyOnWriteArrayList<>();
+        AccessTokenResponse newTokens = new AccessTokenResponse();
+        doAnswer(invocation -> storedTokens.add("paired")).when(clientService).importAccessTokenResponse(newTokens);
+        Thread pairing = new Thread(() -> {
+            try {
+                tokenRefresher.importTokens(() -> clientService, newTokens);
+            } catch (OAuthException e) {
+                storedTokens.add("failed");
+            }
+        });
+        when(clientService.refreshToken()).thenAnswer(invocation -> {
+            pairing.start();
+            while (pairing.getState() != Thread.State.BLOCKED && pairing.isAlive()) {
+                Thread.onSpinWait();
+            }
+            storedTokens.add("refreshed");
+            return new AccessTokenResponse();
+        });
+
+        tokenRefresher.refreshToken(HANDLE);
+        pairing.join();
+
+        assertEquals(List.of("refreshed", "paired"), storedTokens);
     }
 
     @Test

@@ -377,8 +377,7 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         sendCommand(handler, CHANNEL_AC_STREAMER, OnOffType.ON);
         verify(connectionClient, never()).setSetpointLeavingWaterOffset(any(), any(), any(), anyFloat());
         verify(connectionClient, never()).setPowerOnOff(any(), any(), any());
-        // it is not reported by the unit, so Onecta has to decide
-        verify(connectionClient).setStreamerMode(any(), any(), any());
+        verify(connectionClient, never()).setStreamerMode(any(), any(), any());
 
         climateControl.getAsJsonObject("onOffMode").remove("settable");
         unitReports(unit);

@@ -15,7 +15,7 @@ package org.openhab.binding.onecta.internal.service;
 import static org.openhab.binding.onecta.internal.api.Enums.ManagementPoint;
 import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.*;
 
-import java.time.Instant;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -47,6 +47,7 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
     private final Logger logger = LoggerFactory.getLogger(DeviceDiscoveryService.class);
     private static final int TIMEOUT_SECONDS = 10;
     private final OnectaTranslationProvider translationProvider;
+    private Set<ThingUID> polledThings = Set.of();
 
     @Activate
     public DeviceDiscoveryService(@Reference OnectaTranslationProvider translationProvider) {
@@ -67,7 +68,7 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
     protected void startBackgroundDiscovery() {
         logger.debug("Starting background discovery");
         thingHandler.setUnitsListener(this::updateResults);
-        scan();
+        updateResults();
     }
 
     @Override
@@ -76,22 +77,30 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
         thingHandler.setUnitsListener(null);
     }
 
-    private void updateResults() {
-        Instant start = Instant.now();
-        scan();
-        // units that were removed from the account
-        removeOlderResults(start, thingHandler.getThing().getUID());
+    /**
+     * Only the results of units that were removed from the account are removed. Removing all older results could hit
+     * the current ones as well, because the inbox receives them asynchronously.
+     */
+    private synchronized void updateResults() {
+        Set<ThingUID> currentThings = scan();
+        polledThings.stream().filter(thingUID -> !currentThings.contains(thingUID)).forEach(this::thingRemoved);
+        polledThings = currentThings;
     }
 
-    protected void scan() {
+    /**
+     * @return the discovered things
+     */
+    protected Set<ThingUID> scan() {
         logger.debug("Scanning for devices");
 
+        Set<ThingUID> thingUIDs = new HashSet<>();
         for (Unit unit : thingHandler.getUnits()) {
-            thingDiscover(unit);
+            thingDiscover(unit, thingUIDs);
         }
+        return thingUIDs;
     }
 
-    protected void thingDiscover(Unit unit) {
+    private void thingDiscover(Unit unit, Set<ThingUID> thingUIDs) {
         String unitId = unit.getId();
         if (unitId == null || unitId.isBlank()) {
             logger.debug("Ignoring a unit without an ID");
@@ -117,6 +126,7 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
                         .build();
 
                 thingDiscovered(discoveryResult);
+                thingUIDs.add(thingUID);
                 logger.debug("Discovered a onecta {} unit '{}' with ID '{}'", onectaManagementPoint.getValue(),
                         unitName, unitId);
             }

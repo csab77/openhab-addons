@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants;
 import org.openhab.binding.onecta.internal.oauth2.auth.OAuthException;
+import org.openhab.binding.onecta.internal.oauth2.auth.OAuthTokenRefresher;
 import org.openhab.binding.onecta.internal.oauth2.config.exception.NoOngoingAuthorizationException;
 import org.openhab.core.auth.client.oauth2.AccessTokenResponse;
 import org.openhab.core.auth.client.oauth2.OAuthClientService;
@@ -63,6 +64,7 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
     }
 
     private final OAuthFactory oauthFactory;
+    private final OAuthTokenRefresher tokenRefresher;
     private final ScheduledExecutorService scheduler;
     private final Map<String, Authorization> authorizationsByState = new ConcurrentHashMap<>();
 
@@ -70,14 +72,19 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
      * Creates a new {@link OAuthAuthorizationHandlerImpl}.
      *
      * @param oauthFactory Factory for accessing the {@link OAuthClientService}.
+     * @param tokenRefresher Stores the tokens of the accounts.
      */
     @Activate
-    public OAuthAuthorizationHandlerImpl(@Reference OAuthFactory oauthFactory) {
-        this(oauthFactory, ThreadPoolManager.getScheduledPool(ThreadPoolManager.THREAD_POOL_NAME_COMMON));
+    public OAuthAuthorizationHandlerImpl(@Reference OAuthFactory oauthFactory,
+            @Reference OAuthTokenRefresher tokenRefresher) {
+        this(oauthFactory, tokenRefresher,
+                ThreadPoolManager.getScheduledPool(ThreadPoolManager.THREAD_POOL_NAME_COMMON));
     }
 
-    OAuthAuthorizationHandlerImpl(OAuthFactory oauthFactory, ScheduledExecutorService scheduler) {
+    OAuthAuthorizationHandlerImpl(OAuthFactory oauthFactory, OAuthTokenRefresher tokenRefresher,
+            ScheduledExecutorService scheduler) {
         this.oauthFactory = oauthFactory;
+        this.tokenRefresher = tokenRefresher;
         this.scheduler = scheduler;
     }
 
@@ -116,7 +123,8 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
         try {
             AccessTokenResponse tokenResponse = createClientService(authorization, authorization.temporaryHandle())
                     .getAccessTokenResponseByAuthorizationCode(authorizationCode, authorization.redirectUri());
-            createClientService(authorization, authorization.handle()).importAccessTokenResponse(tokenResponse);
+            tokenRefresher.importTokens(() -> createClientService(authorization, authorization.handle()),
+                    tokenResponse);
             return authorization.handle();
         } catch (IOException e) {
             throw new OAuthException("Network error while retrieving token response: " + e.getMessage(), e);

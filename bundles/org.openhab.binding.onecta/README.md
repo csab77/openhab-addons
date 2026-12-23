@@ -55,7 +55,8 @@ Therefore, the value of an accepted command takes precedence over the polled one
 ## Channels
 
 Channels that a unit does not support have the state `UNDEF`.
-Commands for settings that the unit reports as read-only and values that it does not support are rejected.
+This also applies to functions of the Daikin app that Onecta does not offer to openHAB for the unit, e.g. the streamer or the econo mode of some units.
+Commands for such Channels, for read-only settings and for unsupported values are rejected.
 If a heat pump has several heating zones, the binding only supports the first one.
 
 ### Channels of `climate-control`
