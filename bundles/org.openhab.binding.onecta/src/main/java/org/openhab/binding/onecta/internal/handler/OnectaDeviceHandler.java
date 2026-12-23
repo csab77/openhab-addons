@@ -62,6 +62,11 @@ public class OnectaDeviceHandler extends AbstractOnectaHandler {
     }
 
     @Override
+    protected boolean isOperationModeChanging() {
+        return !channelsRefreshDelay.isDelayPassed(CHANNEL_AC_OPERATIONMODE);
+    }
+
+    @Override
     protected void readStates(DataTransportService data, BiConsumer<String, State> consumer) {
         if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_POWER)) {
             consumer.accept(CHANNEL_AC_POWER, onOffType(data.getPowerOnOff()));

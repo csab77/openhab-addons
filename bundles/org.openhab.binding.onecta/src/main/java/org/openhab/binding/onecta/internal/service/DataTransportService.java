@@ -70,6 +70,8 @@ public class DataTransportService {
     private final Enums.ManagementPoint managementPointType;
     // replaced by the polling, while commands read it in other threads
     private volatile @Nullable Unit unit;
+    // set by a command, until the polled data contains the new operation mode
+    private volatile Enums.@Nullable OperationMode commandedOperationMode;
     private final Supplier<@Nullable OnectaConnectionClient> connectionClientSupplier;
 
     public DataTransportService(String unitId, Enums.ManagementPoint managementPointType,
@@ -87,9 +89,17 @@ public class DataTransportService {
         return connectionClient;
     }
 
-    public void refreshUnit() {
+    /**
+     * Takes over the data of the last poll.
+     *
+     * @param keepCommandedOperationMode whether the data may still contain the operation mode before the last command
+     */
+    public void refreshUnit(boolean keepCommandedOperationMode) {
         OnectaConnectionClient connectionClient = connectionClientSupplier.get();
         this.unit = connectionClient == null ? null : connectionClient.getUnit(unitId);
+        if (!keepCommandedOperationMode) {
+            commandedOperationMode = null;
+        }
     }
 
     public boolean isAvailable() {
@@ -115,9 +125,15 @@ public class DataTransportService {
     }
 
     /**
-     * @return the current operation mode, or {@code null} if the management point does not report one
+     * @return the current operation mode, or {@code null} if the management point does not report one. An operation
+     *         mode
+     *         set by a command counts immediately, because the following commands address its settings.
      */
     public Enums.@Nullable OperationMode getCurrentOperationMode() {
+        Enums.OperationMode commandedOperationMode = this.commandedOperationMode;
+        if (commandedOperationMode != null) {
+            return commandedOperationMode;
+        }
         return Optional.ofNullable(getManagementPoint(this.managementPointType)) //
                 .map(ManagementPoint::getOperationMode) //
                 .map(GatwaySubValueString::getValue) //
@@ -154,6 +170,7 @@ public class DataTransportService {
 
     public void setCurrentOperationMode(Enums.OperationMode value) throws DaikinCommunicationException {
         getConnectionClient().setCurrentOperationMode(unitId, getEmbeddedId(), value);
+        commandedOperationMode = value;
     }
 
     private Optional<FanOnlyClass> getFanSettings() {

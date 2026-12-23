@@ -107,7 +107,7 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
             // not initialized yet
             return;
         }
-        data.refreshUnit();
+        data.refreshUnit(isOperationModeChanging());
         if (!data.isAvailable()) {
             updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.unknown-unit-id");
             return;
@@ -121,6 +121,13 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
         });
         updateProperties(properties);
         readStates(data, this::updateState);
+    }
+
+    /**
+     * @return whether an operation mode was sent recently, so that the polled data may still contain the former one
+     */
+    protected boolean isOperationModeChanging() {
+        return false;
     }
 
     @Override

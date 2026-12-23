@@ -243,7 +243,7 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
 
         verify(connectionClient).setCurrentOperationMode(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
                 Enums.OperationMode.DEHUMIDIFIER);
-        verify(connectionClient).setFanSpeed(UNIT_VERTICAL_SWING, CLIMATE_CONTROL, Enums.OperationMode.COLD,
+        verify(connectionClient).setFanSpeed(UNIT_VERTICAL_SWING, CLIMATE_CONTROL, Enums.OperationMode.DEHUMIDIFIER,
                 Enums.FanSpeed.LEVEL_3);
     }
 
@@ -429,6 +429,52 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         assertFalse(updatedStates().containsKey(CHANNEL_AC_POWER));
         assertTrue(updatedStates().containsKey(CHANNEL_AC_ECONOMODE));
         assertTrue(updatedStates().containsKey(CHANNEL_AC_TEMP));
+    }
+
+    @Test
+    public void setpointAfterAnOperationModeCommandBelongsToTheNewMode() throws Exception {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+
+        sendCommand(handler, CHANNEL_AC_OPERATIONMODE, new StringType("HEAT"));
+        sendCommand(handler, CHANNEL_AC_TEMP, new QuantityType<>("22 °C"));
+        // a poll that does not contain the new operation mode yet
+        handler.refreshDevice();
+        sendCommand(handler, CHANNEL_AC_TEMP, new QuantityType<>("23 °C"));
+
+        verify(connectionClient).setCurrentTemperatureRoomSet(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
+                Enums.OperationMode.HEAT, 22f);
+        verify(connectionClient).setCurrentTemperatureRoomSet(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
+                Enums.OperationMode.HEAT, 23f);
+    }
+
+    @Test
+    public void rejectedOperationModeIsNotUsedForTheSetpoint() throws Exception {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+        doThrow(new DaikinCommandRejectedException("HTTP status 400")).when(connectionClient)
+                .setCurrentOperationMode(any(), any(), any());
+
+        sendCommand(handler, CHANNEL_AC_OPERATIONMODE, new StringType("HEAT"));
+        sendCommand(handler, CHANNEL_AC_TEMP, new QuantityType<>("22 °C"));
+
+        verify(connectionClient).setCurrentTemperatureRoomSet(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
+                Enums.OperationMode.COLD, 22f);
+    }
+
+    @Test
+    public void polledOperationModeCountsAfterTheRefreshDelay() throws Exception {
+        OnectaDeviceHandler handler = createHandler(THING_TYPE_CLIMATECONTROL, OnectaDeviceHandler::new,
+                UNIT_VERTICAL_SWING);
+        unitReports(readUnit(UNIT_VERTICAL_SWING));
+        thing.getConfiguration().put("refreshDelay", 0);
+        handler.initialize();
+
+        sendCommand(handler, CHANNEL_AC_OPERATIONMODE, new StringType("HEAT"));
+        handler.refreshDevice();
+        sendCommand(handler, CHANNEL_AC_TEMP, new QuantityType<>("22 °C"));
+
+        assertEquals(new StringType("COLD"), updatedStates().get(CHANNEL_AC_OPERATIONMODE));
+        verify(connectionClient).setCurrentTemperatureRoomSet(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
+                Enums.OperationMode.COLD, 22f);
     }
 
     @Test
