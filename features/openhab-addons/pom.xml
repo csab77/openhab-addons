@@ -72,6 +72,7 @@
               <features>
                 <feature>openhab-binding-bluetooth</feature>
                 <feature>openhab-binding-homeassistant</feature>
+                <feature>openhab-binding-idegis</feature>
                 <feature>openhab-binding-modbus</feature>
                 <feature>openhab-binding-mqtt</feature>
                 <feature>openhab-binding-unifi</feature>

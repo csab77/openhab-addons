@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config-description:config-descriptions
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:config-description="https://openhab.org/schemas/config-description/v1.0.0"
+	xsi:schemaLocation="https://openhab.org/schemas/config-description/v1.0.0 https://openhab.org/schemas/config-description-1.0.0.xsd">
+
+	<config-description uri="thing-type:idegis:controller">
+		<parameter name="refresh" type="integer" min="10" unit="s">
+			<label>Refresh Interval</label>
+			<description>Poll interval for measurements, status, alarms and outputs.</description>
+			<default>30</default>
+			<advanced>true</advanced>
+		</parameter>
+		<parameter name="slowRefresh" type="integer" min="10" unit="s">
+			<label>Slow Refresh Interval</label>
+			<description>Poll interval for the settings, the clock and the detection of the modules.</description>
+			<default>300</default>
+			<advanced>true</advanced>
+		</parameter>
+		<parameter name="maxTries" type="integer" min="1">
+			<label>Maximum Tries</label>
+			<description>Maximum number of tries per Modbus request.</description>
+			<default>3</default>
+			<advanced>true</advanced>
+		</parameter>
+	</config-description>
+</config-description:config-descriptions>

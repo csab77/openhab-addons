@@ -1,0 +1,934 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<thing:thing-descriptions bindingId="idegis"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:thing="https://openhab.org/schemas/thing-description/v1.0.0"
+	xsi:schemaLocation="https://openhab.org/schemas/thing-description/v1.0.0 https://openhab.org/schemas/thing-description-1.0.0.xsd">
+
+	<thing-type id="controller">
+		<supported-bridge-type-refs>
+			<bridge-type-ref id="serial" bindingId="modbus"/>
+			<bridge-type-ref id="tcp" bindingId="modbus"/>
+		</supported-bridge-type-refs>
+
+		<label>Idegis Pool Controller</label>
+		<description>Idegis pool controller (Domotic 2, Elite Connect, Control Connect) connected via Modbus.</description>
+		<semantic-equipment-tag>ControlDevice</semantic-equipment-tag>
+
+		<channel-groups>
+			<channel-group id="status" typeId="status"/>
+			<channel-group id="flow" typeId="flow"/>
+			<channel-group id="electrolysis" typeId="electrolysis"/>
+			<channel-group id="ph" typeId="ph"/>
+			<channel-group id="chlorine" typeId="chlorine"/>
+			<channel-group id="temperature" typeId="temperature"/>
+			<channel-group id="salt" typeId="salt"/>
+			<channel-group id="uv" typeId="uv"/>
+			<channel-group id="output1" typeId="output">
+				<label>Output 1</label>
+			</channel-group>
+			<channel-group id="output2" typeId="output">
+				<label>Output 2</label>
+			</channel-group>
+			<channel-group id="output3" typeId="output">
+				<label>Output 3</label>
+			</channel-group>
+			<channel-group id="output4" typeId="output">
+				<label>Output 4</label>
+			</channel-group>
+			<channel-group id="inputs" typeId="inputs"/>
+		</channel-groups>
+
+		<representation-property>serialNumber</representation-property>
+		<config-description-ref uri="thing-type:idegis:controller"/>
+	</thing-type>
+
+	<channel-group-type id="status">
+		<label>Status</label>
+		<channels>
+			<channel id="alarm" typeId="status-alarm"/>
+			<channel id="treatment-halted" typeId="status-treatment-halted"/>
+			<channel id="clock" typeId="status-clock"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="flow">
+		<label>Water Flow</label>
+		<channels>
+			<channel id="alarm" typeId="flow-alarm"/>
+			<channel id="bubble-alarm" typeId="flow-bubble-alarm"/>
+			<channel id="switch-alarm" typeId="flow-switch-alarm"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="electrolysis">
+		<label>Electrolysis</label>
+		<channels>
+			<channel id="running" typeId="electrolysis-running"/>
+			<channel id="low-salt" typeId="electrolysis-low-salt"/>
+			<channel id="setpoint" typeId="electrolysis-setpoint"/>
+			<channel id="cover-setpoint" typeId="electrolysis-cover-setpoint"/>
+			<channel id="active-setpoint" typeId="electrolysis-active-setpoint"/>
+			<channel id="production" typeId="electrolysis-production"/>
+			<channel id="current" typeId="electrolysis-current"/>
+			<channel id="voltage" typeId="electrolysis-voltage"/>
+			<channel id="production-rate" typeId="electrolysis-production-rate"/>
+			<channel id="chlorine-today" typeId="electrolysis-chlorine-today"/>
+			<channel id="chlorine-this-hour" typeId="electrolysis-chlorine-this-hour"/>
+			<channel id="runtime-today" typeId="electrolysis-runtime-today"/>
+			<channel id="total-hours" typeId="electrolysis-total-hours"/>
+			<channel id="partial-hours" typeId="electrolysis-partial-hours"/>
+			<channel id="polarity-reversed" typeId="electrolysis-polarity-reversed"/>
+			<channel id="cover-closed" typeId="electrolysis-cover-closed"/>
+			<channel id="cover-setpoint-active" typeId="electrolysis-cover-setpoint-active"/>
+			<channel id="limit-reached" typeId="electrolysis-limit-reached"/>
+			<channel id="check-cell" typeId="electrolysis-check-cell"/>
+			<channel id="low-conductivity" typeId="electrolysis-low-conductivity"/>
+			<channel id="high-conductivity" typeId="electrolysis-high-conductivity"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="ph">
+		<label>pH</label>
+		<channels>
+			<channel id="value" typeId="ph-value"/>
+			<channel id="setpoint" typeId="ph-setpoint"/>
+			<channel id="dosing" typeId="ph-dosing"/>
+			<channel id="reset-pump-stop" typeId="ph-reset-pump-stop"/>
+			<channel id="pump-hours" typeId="ph-pump-hours"/>
+			<channel id="low-alarm" typeId="ph-low-alarm"/>
+			<channel id="high-alarm" typeId="ph-high-alarm"/>
+			<channel id="tank-alarm" typeId="ph-tank-alarm"/>
+			<channel id="pump-stop" typeId="ph-pump-stop"/>
+			<channel id="blown-fuse" typeId="ph-blown-fuse"/>
+			<channel id="check-pump" typeId="ph-check-pump"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="chlorine">
+		<label>Chlorine</label>
+		<channels>
+			<channel id="orp" typeId="chlorine-orp"/>
+			<channel id="orp-setpoint" typeId="chlorine-orp-setpoint"/>
+			<channel id="ppm" typeId="chlorine-ppm"/>
+			<channel id="ppm-setpoint" typeId="chlorine-ppm-setpoint"/>
+			<channel id="low-orp-alarm" typeId="chlorine-low-orp-alarm"/>
+			<channel id="high-orp-alarm" typeId="chlorine-high-orp-alarm"/>
+			<channel id="low-ppm-alarm" typeId="chlorine-low-ppm-alarm"/>
+			<channel id="high-ppm-alarm" typeId="chlorine-high-ppm-alarm"/>
+			<channel id="low-probe-current" typeId="chlorine-low-probe-current"/>
+			<channel id="high-probe-current" typeId="chlorine-high-probe-current"/>
+			<channel id="tank-alarm" typeId="chlorine-tank-alarm"/>
+			<channel id="pump-stop" typeId="chlorine-pump-stop"/>
+			<channel id="blown-fuse" typeId="chlorine-blown-fuse"/>
+			<channel id="check-pump" typeId="chlorine-check-pump"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="temperature">
+		<label>Temperature</label>
+		<channels>
+			<channel id="value" typeId="temperature-value"/>
+			<channel id="low-threshold" typeId="temperature-low-threshold"/>
+			<channel id="high-threshold" typeId="temperature-high-threshold"/>
+			<channel id="low-alarm" typeId="temperature-low-alarm"/>
+			<channel id="high-alarm" typeId="temperature-high-alarm"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="salt">
+		<label>Salt</label>
+		<channels>
+			<channel id="value" typeId="salt-value"/>
+			<channel id="low-threshold" typeId="salt-low-threshold"/>
+			<channel id="high-threshold" typeId="salt-high-threshold"/>
+			<channel id="low-alarm" typeId="salt-low-alarm"/>
+			<channel id="high-alarm" typeId="salt-high-alarm"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="uv">
+		<label>UV Lamp</label>
+		<channels>
+			<channel id="lamp" typeId="uv-lamp"/>
+			<channel id="lamp-hours" typeId="uv-lamp-hours"/>
+			<channel id="lamp-ignitions" typeId="uv-lamp-ignitions"/>
+			<channel id="ballast-alarm" typeId="uv-ballast-alarm"/>
+			<channel id="blown-fuse" typeId="uv-blown-fuse"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="output">
+		<label>Output</label>
+		<channels>
+			<channel id="mode" typeId="output-mode"/>
+			<channel id="state" typeId="output-state"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="inputs">
+		<label>Digital Inputs</label>
+		<channels>
+			<channel id="input1" typeId="inputs-input1"/>
+			<channel id="input2" typeId="inputs-input2"/>
+			<channel id="input3" typeId="inputs-input3"/>
+			<channel id="input4" typeId="inputs-input4"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-type id="status-alarm">
+		<item-type>Switch</item-type>
+		<label>Alarm</label>
+		<description>At least one alarm is active. Without water flow this includes the flow alarm.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="status-treatment-halted">
+		<item-type>Switch</item-type>
+		<label>Treatment Halted</label>
+		<description>The water treatment is halted, e.g. without water flow or while calibrating.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="status-clock" advanced="true">
+		<item-type>DateTime</item-type>
+		<label>Clock</label>
+		<description>Date and time of the controller. It can only be set at the controller.</description>
+		<tags>
+			<point>Status</point>
+			<property>Timestamp</property>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="flow-alarm">
+		<item-type>Switch</item-type>
+		<label>Flow Alarm</label>
+		<description>No water flow is detected (bubble or switch alarm).</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="flow-bubble-alarm" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Bubble Alarm</label>
+		<description>The internal sensor of the electrolysis cell detects air instead of water.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="flow-switch-alarm" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Flow Switch Alarm</label>
+		<description>The external flow switch reports no water flow.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-running">
+		<item-type>Switch</item-type>
+		<label>Running</label>
+		<description>The electrolysis produces chlorine.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-low-salt">
+		<item-type>Switch</item-type>
+		<label>Low Salt Mode</label>
+		<description>The electrolysis works in low salt mode. Undefined while the electrolysis is disabled in the controller.</description>
+		<tags>
+			<point>Status</point>
+			<property>Mode</property>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-setpoint">
+		<item-type unitHint="%">Number:Dimensionless</item-type>
+		<label>Production Setpoint</label>
+		<description>Production setpoint while the cover is open.</description>
+		<tags>
+			<point>Setpoint</point>
+			<property>Level</property>
+		</tags>
+		<state min="0" max="100" step="1" pattern="%d %%"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-cover-setpoint" advanced="true">
+		<item-type unitHint="%">Number:Dimensionless</item-type>
+		<label>Production Setpoint Cover</label>
+		<description>Production setpoint while the cover is closed.</description>
+		<tags>
+			<point>Setpoint</point>
+			<property>Level</property>
+		</tags>
+		<state min="0" max="100" step="1" pattern="%d %%"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-active-setpoint" advanced="true">
+		<item-type unitHint="%">Number:Dimensionless</item-type>
+		<label>Active Setpoint</label>
+		<description>Setpoint applied at the moment, depending on the cover.</description>
+		<tags>
+			<point>Status</point>
+			<property>Level</property>
+		</tags>
+		<state pattern="%d %%" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-production">
+		<item-type unitHint="%">Number:Dimensionless</item-type>
+		<label>Production</label>
+		<description>Current production.</description>
+		<tags>
+			<point>Measurement</point>
+			<property>Level</property>
+		</tags>
+		<state pattern="%d %%" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-current">
+		<item-type>Number:ElectricCurrent</item-type>
+		<label>Cell Current</label>
+		<description>Current through the electrodes.</description>
+		<tags>
+			<point>Measurement</point>
+			<property>Current</property>
+		</tags>
+		<state pattern="%.2f %unit%" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-voltage">
+		<item-type>Number:ElectricPotential</item-type>
+		<label>Cell Voltage</label>
+		<description>Voltage at the electrodes.</description>
+		<tags>
+			<point>Measurement</point>
+			<property>Voltage</property>
+		</tags>
+		<state pattern="%.2f %unit%" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-production-rate">
+		<item-type>Number</item-type>
+		<label>Production Rate</label>
+		<description>Current chlorine production in grams per hour.</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state pattern="%d g/h" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-chlorine-today">
+		<item-type unitHint="g">Number:Mass</item-type>
+		<label>Chlorine Today</label>
+		<description>Chlorine produced since midnight, according to the clock of the controller.</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state pattern="%.0f g" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-chlorine-this-hour" advanced="true">
+		<item-type unitHint="g">Number:Mass</item-type>
+		<label>Chlorine This Hour</label>
+		<description>Chlorine produced since the start of the hour.</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state pattern="%.0f g" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-runtime-today">
+		<item-type unitHint="min">Number:Time</item-type>
+		<label>Runtime Today</label>
+		<description>Runtime of the electrolysis since midnight, according to the clock of the controller.</description>
+		<tags>
+			<point>Measurement</point>
+			<property>Duration</property>
+		</tags>
+		<state pattern="%d min" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-total-hours" advanced="true">
+		<item-type unitHint="h">Number:Time</item-type>
+		<label>Total Hours</label>
+		<description>Operating hours of the electrolysis.</description>
+		<tags>
+			<point>Measurement</point>
+			<property>Duration</property>
+		</tags>
+		<state pattern="%d h" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-partial-hours" advanced="true">
+		<item-type unitHint="h">Number:Time</item-type>
+		<label>Partial Hours</label>
+		<description>Operating hours of the electrolysis since the last reset of this counter.</description>
+		<tags>
+			<point>Measurement</point>
+			<property>Duration</property>
+		</tags>
+		<state pattern="%d h" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-polarity-reversed" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Polarity Reversed</label>
+		<description>The polarity of the electrodes is reversed (cell cleaning).</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-cover-closed" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Cover Input Closed</label>
+		<description>The contact of the cover input is closed.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-cover-setpoint-active" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Cover Setpoint Active</label>
+		<description>The pool is covered and the setpoint for the closed cover applies.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-limit-reached" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Daily Limit Reached</label>
+		<description>The daily production limit is reached.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-check-cell">
+		<item-type>Switch</item-type>
+		<label>Check Cell</label>
+		<description>The electrolysis cell has to be checked.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-low-conductivity">
+		<item-type>Switch</item-type>
+		<label>Low Conductivity</label>
+		<description>The setpoint is not reached because the conductivity (salt concentration) is too low.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="electrolysis-high-conductivity">
+		<item-type>Switch</item-type>
+		<label>High Conductivity</label>
+		<description>The setpoint is not reached because the conductivity (salt concentration) is too high.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ph-value">
+		<item-type>Number</item-type>
+		<label>pH</label>
+		<description>Undefined while the controller reports the measurement as unreliable.</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state pattern="%.2f" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ph-setpoint">
+		<item-type>Number</item-type>
+		<label>pH Setpoint</label>
+		<description>Setpoint of the dosing pump.</description>
+		<tags>
+			<point>Setpoint</point>
+		</tags>
+		<state min="7.00" max="7.80" step="0.01" pattern="%.2f"/>
+	</channel-type>
+
+	<channel-type id="ph-dosing">
+		<item-type>Switch</item-type>
+		<label>Dosing</label>
+		<description>The pH dosing is active.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ph-reset-pump-stop">
+		<item-type>Switch</item-type>
+		<label>Reset Pump Stop</label>
+		<description>ON restarts the dosing after a pump stop. The channel returns to OFF by itself.</description>
+		<tags>
+			<point>Control</point>
+		</tags>
+	</channel-type>
+
+	<channel-type id="ph-pump-hours" advanced="true">
+		<item-type unitHint="h">Number:Time</item-type>
+		<label>Pump Hours</label>
+		<description>Operating hours of the dosing pump.</description>
+		<tags>
+			<point>Measurement</point>
+			<property>Duration</property>
+		</tags>
+		<state pattern="%d h" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ph-low-alarm">
+		<item-type>Switch</item-type>
+		<label>Low pH Alarm</label>
+		<description>The pH is below the alarm limit of the controller.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ph-high-alarm">
+		<item-type>Switch</item-type>
+		<label>High pH Alarm</label>
+		<description>The pH is above the alarm limit of the controller.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ph-tank-alarm">
+		<item-type>Switch</item-type>
+		<label>Tank Alarm</label>
+		<description>The canister is empty (requires a level sensor).</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ph-pump-stop">
+		<item-type>Switch</item-type>
+		<label>Pump Stop</label>
+		<description>The dosing was stopped because the setpoint was not reached within the maximum dosing time.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ph-blown-fuse">
+		<item-type>Switch</item-type>
+		<label>Blown Fuse</label>
+		<description>The fuse of the dosing pump is blown.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ph-check-pump">
+		<item-type>Switch</item-type>
+		<label>Check Pump</label>
+		<description>The dosing pump is due for maintenance.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-orp">
+		<item-type unitHint="mV">Number:ElectricPotential</item-type>
+		<label>ORP</label>
+		<description>Redox potential. Undefined while the controller reports the measurement as unreliable.</description>
+		<tags>
+			<point>Measurement</point>
+			<property>Voltage</property>
+		</tags>
+		<state pattern="%d mV" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-orp-setpoint">
+		<item-type unitHint="mV">Number:ElectricPotential</item-type>
+		<label>ORP Setpoint</label>
+		<description>Setpoint of the redox potential.</description>
+		<tags>
+			<point>Setpoint</point>
+			<property>Voltage</property>
+		</tags>
+		<state min="600" max="850" step="1" pattern="%d mV"/>
+	</channel-type>
+
+	<channel-type id="chlorine-ppm">
+		<item-type unitHint="ppm">Number:Dimensionless</item-type>
+		<label>Free Chlorine</label>
+		<description>Chlorine concentration. Undefined while the controller reports the measurement as unreliable.</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state pattern="%.2f ppm" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-ppm-setpoint">
+		<item-type unitHint="ppm">Number:Dimensionless</item-type>
+		<label>Free Chlorine Setpoint</label>
+		<description>Setpoint of the chlorine concentration.</description>
+		<tags>
+			<point>Setpoint</point>
+		</tags>
+		<state min="0.25" max="3.00" step="0.01" pattern="%.2f ppm"/>
+	</channel-type>
+
+	<channel-type id="chlorine-low-orp-alarm">
+		<item-type>Switch</item-type>
+		<label>Low ORP Alarm</label>
+		<description>The redox potential is below the alarm limit of the controller.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-high-orp-alarm">
+		<item-type>Switch</item-type>
+		<label>High ORP Alarm</label>
+		<description>The redox potential is above the alarm limit of the controller.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-low-ppm-alarm">
+		<item-type>Switch</item-type>
+		<label>Low Chlorine Alarm</label>
+		<description>The chlorine concentration is below the alarm limit of the controller.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-high-ppm-alarm">
+		<item-type>Switch</item-type>
+		<label>High Chlorine Alarm</label>
+		<description>The chlorine concentration is above the alarm limit of the controller.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-low-probe-current" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Low Probe Current</label>
+		<description>The current of the chlorine probe is too low.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-high-probe-current" advanced="true">
+		<item-type>Switch</item-type>
+		<label>High Probe Current</label>
+		<description>The current of the chlorine probe is too high.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-tank-alarm">
+		<item-type>Switch</item-type>
+		<label>Tank Alarm</label>
+		<description>The canister is empty (only models without electrolysis).</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-pump-stop">
+		<item-type>Switch</item-type>
+		<label>Pump Stop</label>
+		<description>The dosing was stopped because the setpoint was not reached within the maximum dosing time (only models
+			without electrolysis).</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-blown-fuse">
+		<item-type>Switch</item-type>
+		<label>Blown Fuse</label>
+		<description>The fuse of the dosing pump is blown.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="chlorine-check-pump">
+		<item-type>Switch</item-type>
+		<label>Check Pump</label>
+		<description>The dosing pump is due for maintenance (only models without electrolysis).</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="temperature-value">
+		<item-type>Number:Temperature</item-type>
+		<label>Water Temperature</label>
+		<description>Temperature at the sensor. Without water flow this is the temperature in the pipe, not in the pool.</description>
+		<tags>
+			<point>Measurement</point>
+			<property>Temperature</property>
+		</tags>
+		<state pattern="%.1f %unit%" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="temperature-low-threshold" advanced="true">
+		<item-type>Number:Temperature</item-type>
+		<label>Low Temperature Threshold</label>
+		<description>Alarm threshold for low temperature.</description>
+		<tags>
+			<point>Setpoint</point>
+			<property>Temperature</property>
+		</tags>
+		<state min="0.0" max="50.0" step="0.1" pattern="%.1f %unit%"/>
+	</channel-type>
+
+	<channel-type id="temperature-high-threshold" advanced="true">
+		<item-type>Number:Temperature</item-type>
+		<label>High Temperature Threshold</label>
+		<description>Alarm threshold for high temperature.</description>
+		<tags>
+			<point>Setpoint</point>
+			<property>Temperature</property>
+		</tags>
+		<state min="0.0" max="50.0" step="0.1" pattern="%.1f %unit%"/>
+	</channel-type>
+
+	<channel-type id="temperature-low-alarm">
+		<item-type>Switch</item-type>
+		<label>Low Temperature Alarm</label>
+		<description>The temperature is below the threshold.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="temperature-high-alarm">
+		<item-type>Switch</item-type>
+		<label>High Temperature Alarm</label>
+		<description>The temperature is above the threshold.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="salt-value">
+		<item-type>Number:Density</item-type>
+		<label>Salt Concentration</label>
+		<description>1 kg/m³ is 1 g/l. Undefined while the controller cannot measure, i.e. without electrolysis current and
+			shortly when the polarity changes.</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state pattern="%.2f kg/m³" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="salt-low-threshold" advanced="true">
+		<item-type>Number:Density</item-type>
+		<label>Low Salt Threshold</label>
+		<description>Alarm threshold for low salt concentration.</description>
+		<tags>
+			<point>Setpoint</point>
+		</tags>
+		<state min="0.00" max="50.00" step="0.01" pattern="%.2f kg/m³"/>
+	</channel-type>
+
+	<channel-type id="salt-high-threshold" advanced="true">
+		<item-type>Number:Density</item-type>
+		<label>High Salt Threshold</label>
+		<description>Alarm threshold for high salt concentration.</description>
+		<tags>
+			<point>Setpoint</point>
+		</tags>
+		<state min="0.00" max="50.00" step="0.01" pattern="%.2f kg/m³"/>
+	</channel-type>
+
+	<channel-type id="salt-low-alarm">
+		<item-type>Switch</item-type>
+		<label>Low Salt Alarm</label>
+		<description>The salt concentration is below the threshold.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="salt-high-alarm">
+		<item-type>Switch</item-type>
+		<label>High Salt Alarm</label>
+		<description>The salt concentration is above the threshold.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="uv-lamp">
+		<item-type>Switch</item-type>
+		<label>Lamp</label>
+		<description>The UV lamp is on.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="uv-lamp-hours">
+		<item-type unitHint="h">Number:Time</item-type>
+		<label>Lamp Hours</label>
+		<description>Operating hours of the current lamp.</description>
+		<tags>
+			<point>Measurement</point>
+			<property>Duration</property>
+		</tags>
+		<state pattern="%d h" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="uv-lamp-ignitions" advanced="true">
+		<item-type>Number</item-type>
+		<label>Lamp Ignitions</label>
+		<description>Number of ignitions of the current lamp.</description>
+		<tags>
+			<point>Measurement</point>
+		</tags>
+		<state pattern="%d" readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="uv-ballast-alarm">
+		<item-type>Switch</item-type>
+		<label>Ballast Alarm</label>
+		<description>The ballast of the lamp reports an error.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="uv-blown-fuse">
+		<item-type>Switch</item-type>
+		<label>Blown Fuse</label>
+		<description>The fuse of the lamp is blown.</description>
+		<tags>
+			<point>Alarm</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="output-mode">
+		<item-type>String</item-type>
+		<label>Mode</label>
+		<description>Mode of the output: switched off, switched on or controlled by the weekly program of the controller.</description>
+		<tags>
+			<point>Control</point>
+			<property>Mode</property>
+		</tags>
+		<state>
+			<options>
+				<option value="OFF">Off</option>
+				<option value="ON">On</option>
+				<option value="AUTO">Automatic</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="output-state">
+		<item-type>Switch</item-type>
+		<label>State</label>
+		<description>Actual state of the relay, also in automatic mode.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="inputs-input1" advanced="true">
+		<item-type>Contact</item-type>
+		<label>Input 1</label>
+		<description>State of digital input 1.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="inputs-input2" advanced="true">
+		<item-type>Contact</item-type>
+		<label>Input 2</label>
+		<description>State of digital input 2.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="inputs-input3" advanced="true">
+		<item-type>Contact</item-type>
+		<label>Input 3</label>
+		<description>State of digital input 3.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="inputs-input4" advanced="true">
+		<item-type>Contact</item-type>
+		<label>Input 4</label>
+		<description>State of digital input 4.</description>
+		<tags>
+			<point>Status</point>
+		</tags>
+		<state readOnly="true"/>
+	</channel-type>
+
+</thing:thing-descriptions>
