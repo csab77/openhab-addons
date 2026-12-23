@@ -26,8 +26,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.openhab.binding.onecta.internal.OnectaConfiguration;
-import org.openhab.binding.onecta.internal.api.OnectaConnectionClient;
 import org.openhab.binding.onecta.internal.service.DataTransportService;
 import org.openhab.core.config.core.Configuration;
 import org.openhab.core.library.types.DecimalType;
@@ -54,12 +52,6 @@ public class OnectaGatewayHandlerTest {
     private ThingHandlerCallback callbackMock;
 
     @Mock
-    private OnectaConfiguration onectaConfigurationMock;
-
-    @Mock
-    private OnectaConnectionClient onectaConnectionClientMock;
-
-    @Mock
     private Thing thingMock;
 
     @Mock
@@ -73,8 +65,7 @@ public class OnectaGatewayHandlerTest {
         Configuration thingConfiguration = new Configuration();
         thingConfiguration.setProperties(Map.of("unitID", "ThisIsDummyID", "refreshDelay", "10"));
         when(thingMock.getConfiguration()).thenReturn(thingConfiguration);
-        when(onectaConfigurationMock.getOnectaConnectionClient()).thenReturn(onectaConnectionClientMock);
-        handler = new OnectaGatewayHandler(thingMock, onectaConfigurationMock);
+        handler = new OnectaGatewayHandler(thingMock);
         handler.setCallback(callbackMock);
 
         handler.handleCommand(channelUIDMock, OnOffType.ON);

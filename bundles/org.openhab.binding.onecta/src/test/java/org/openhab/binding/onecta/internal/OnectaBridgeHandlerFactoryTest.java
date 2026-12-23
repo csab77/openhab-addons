@@ -13,10 +13,12 @@
 package org.openhab.binding.onecta.internal;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.*;
 
 import java.lang.reflect.Field;
 
+import org.eclipse.jetty.client.HttpClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,8 +51,6 @@ public class OnectaBridgeHandlerFactoryTest {
     @Mock
     private OAuthTokenRefresher openHabOAuthTokenRefresher;
     @Mock
-    private OnectaTranslationProvider onectaTranslationProvider;
-    @Mock
     private TimeZoneProvider timeZoneProviderMock;
     @Mock
     private OnectaBridgeHandler onectaBridgeHandlerMock;
@@ -65,8 +65,8 @@ public class OnectaBridgeHandlerFactoryTest {
 
     @BeforeEach
     public void setUp() {
-        handler = new OnectaBridgeHandlerFactory(httpClientFactoryMock, openHabOAuthTokenRefresher,
-                onectaTranslationProvider);
+        when(httpClientFactoryMock.getCommonHttpClient()).thenReturn(mock(HttpClient.class));
+        handler = new OnectaBridgeHandlerFactory(httpClientFactoryMock, openHabOAuthTokenRefresher);
     }
 
     @Test
