@@ -12,9 +12,12 @@
  */
 package org.openhab.binding.onecta.internal.service;
 
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
+
+import org.eclipse.jdt.annotation.NonNullByDefault;
 
 /**
  *
@@ -22,57 +25,46 @@ import java.util.List;
  * If a new status has been sent to Onecta, it takes extra time for Onecta to process this.
  * To prevent e.g. the on/off button from going back to the old value after an update, a delay per data component is
  * required.
- * 
+ * <p>
+ * Commands and polling run in different threads, therefore this class is thread-safe.
+ *
  * @author Alexander Drent - Initial contribution
+ * @author Christian Schreiner - Made thread-safe
  *
  */
+@NonNullByDefault
 public class ChannelsRefreshDelay {
-    protected class ChannelDelay {
-        private String channel;
-        private Long endDelay;
 
-        public ChannelDelay(String channel, Long delay) {
-            this.channel = channel;
-            this.endDelay = new Date().getTime() + delay;
-        }
+    private final Map<String, Long> delayEnds = new ConcurrentHashMap<>();
+    private final long delayNanos;
+    private final LongSupplier nanoTime;
 
-        public String getChannel() {
-            return channel;
-        }
-
-        public Long getEndDelay() {
-            return endDelay;
-        }
+    /**
+     * @param delay the delay in milliseconds
+     */
+    public ChannelsRefreshDelay(long delay) {
+        this(delay, System::nanoTime);
     }
 
-    private List<ChannelDelay> channelRefreshDelay = new ArrayList<>();
-
-    private long delay;
-
-    public ChannelsRefreshDelay(Long delay) {
-        this.delay = delay;
+    ChannelsRefreshDelay(long delay, LongSupplier nanoTime) {
+        this.delayNanos = TimeUnit.MILLISECONDS.toNanos(delay);
+        this.nanoTime = nanoTime;
     }
 
     public void add(String channel) {
-        ChannelDelay channelDelay = findChannel(channel);
-        if (channelDelay != null) {
-            channelRefreshDelay.remove(channelDelay);
-        }
-        channelRefreshDelay.add(new ChannelDelay(channel, this.delay));
+        delayEnds.put(channel, nanoTime.getAsLong() + delayNanos);
     }
 
-    private ChannelDelay findChannel(String channel) {
-        return channelRefreshDelay.stream().filter(channelDelay -> channel.equals(channelDelay.getChannel().toString()))
-                .findFirst().orElse(null);
-    }
-
-    public Boolean isDelayPassed(String channel) {
-        ChannelDelay channelDelay = findChannel(channel);
-        if (channelDelay == null || channelDelay.getEndDelay() < new Date().getTime()) {
-            channelRefreshDelay.remove(channelDelay);
+    public boolean isDelayPassed(String channel) {
+        Long delayEnd = delayEnds.get(channel);
+        if (delayEnd == null) {
             return true;
-        } else {
+        }
+        if (delayEnd - nanoTime.getAsLong() > 0) {
             return false;
         }
+        // keeps a delay that was started by a new command in the meantime
+        delayEnds.remove(channel, delayEnd);
+        return true;
     }
 }

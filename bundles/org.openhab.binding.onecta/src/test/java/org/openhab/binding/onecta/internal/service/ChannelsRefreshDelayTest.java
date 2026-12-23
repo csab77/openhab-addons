@@ -12,66 +12,60 @@
  */
 package org.openhab.binding.onecta.internal.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.openhab.binding.onecta.internal.constants.OnectaWaterTankConstants.*;
 
-import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
-import org.junit.jupiter.api.BeforeEach;
+import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  *
  * @author Alexander Drent - Initial contribution
  *
  */
-
-@ExtendWith(MockitoExtension.class)
+@NonNullByDefault
 public class ChannelsRefreshDelayTest {
 
-    private ChannelsRefreshDelay channelsRefreshDelayMock;
+    // starts close to the overflow, because System.nanoTime() may do so as well
+    private final AtomicLong nanoTime = new AtomicLong(Long.MAX_VALUE - TimeUnit.MILLISECONDS.toNanos(1000));
+    private final ChannelsRefreshDelay channelsRefreshDelay = new ChannelsRefreshDelay(2000, nanoTime::get);
 
-    private List<ChannelsRefreshDelay.ChannelDelay> channelRefreshDelayMock = new ArrayList<>();
+    @Test
+    public void channelWithoutCommandIsNotDelayed() {
+        channelsRefreshDelay.add(CHANNEL_HWT_POWER);
 
-    @BeforeEach
-    public void setUp() throws NoSuchFieldException, IllegalAccessException {
-        channelsRefreshDelayMock = new ChannelsRefreshDelay(2000L);
-
-        Field privateChannelsRefreshDelayField = ChannelsRefreshDelay.class.getDeclaredField("channelRefreshDelay");
-        privateChannelsRefreshDelayField.setAccessible(true);
-        privateChannelsRefreshDelayField.set(channelsRefreshDelayMock, channelRefreshDelayMock);
+        assertTrue(channelsRefreshDelay.isDelayPassed(CHANNEL_HWT_ERRORCODE));
     }
 
     @Test
-    public void channelsRefreshDelayAddTest() {
-        channelsRefreshDelayMock.add(CHANNEL_HWT_POWER);
-        channelsRefreshDelayMock.add(CHANNEL_HWT_POWER);
-        assertEquals(1, channelRefreshDelayMock.size());
+    public void channelIsDelayedAfterACommand() {
+        channelsRefreshDelay.add(CHANNEL_HWT_POWER);
+        assertFalse(channelsRefreshDelay.isDelayPassed(CHANNEL_HWT_POWER));
 
-        channelsRefreshDelayMock.add(CHANNEL_HWT_ERRORCODE);
-        channelsRefreshDelayMock.add(CHANNEL_HWT_POWER);
-        assertEquals(2, channelRefreshDelayMock.size());
+        advance(1999);
+        assertFalse(channelsRefreshDelay.isDelayPassed(CHANNEL_HWT_POWER));
+
+        advance(1);
+        assertTrue(channelsRefreshDelay.isDelayPassed(CHANNEL_HWT_POWER));
     }
 
     @Test
-    public void isDelayPassedTest() throws InterruptedException {
-        channelsRefreshDelayMock.add(CHANNEL_HWT_POWER);
-        channelsRefreshDelayMock.add(CHANNEL_HWT_POWER);
-        channelsRefreshDelayMock.add(CHANNEL_HWT_ERRORCODE);
-        assertEquals(false, channelsRefreshDelayMock.isDelayPassed(CHANNEL_HWT_POWER));
-        Thread.sleep(1000);
-        channelsRefreshDelayMock.add(CHANNEL_HWT_POWER);
-        Thread.sleep(500);
-        assertEquals(false, channelsRefreshDelayMock.isDelayPassed(CHANNEL_HWT_POWER));
+    public void newCommandRestartsTheDelay() {
+        channelsRefreshDelay.add(CHANNEL_HWT_POWER);
+        advance(1500);
+        channelsRefreshDelay.add(CHANNEL_HWT_POWER);
 
-        Thread.sleep(2000);
-        assertEquals(true, channelsRefreshDelayMock.isDelayPassed(CHANNEL_HWT_POWER));
-        assertEquals(1, channelRefreshDelayMock.size());
-        assertEquals(true, channelsRefreshDelayMock.isDelayPassed(CHANNEL_HWT_ERRORCODE));
-        assertEquals(0, channelRefreshDelayMock.size());
+        advance(1500);
+        assertFalse(channelsRefreshDelay.isDelayPassed(CHANNEL_HWT_POWER));
+
+        advance(500);
+        assertTrue(channelsRefreshDelay.isDelayPassed(CHANNEL_HWT_POWER));
+    }
+
+    private void advance(long millis) {
+        nanoTime.addAndGet(TimeUnit.MILLISECONDS.toNanos(millis));
     }
 }
