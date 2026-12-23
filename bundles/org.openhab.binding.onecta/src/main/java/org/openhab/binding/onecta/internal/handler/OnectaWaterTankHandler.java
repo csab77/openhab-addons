@@ -22,6 +22,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.onecta.internal.api.Enums;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
 import org.openhab.binding.onecta.internal.service.DataTransportService;
+import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.State;
@@ -35,8 +36,8 @@ import org.openhab.core.types.State;
 @NonNullByDefault
 public class OnectaWaterTankHandler extends AbstractOnectaHandler {
 
-    public OnectaWaterTankHandler(Thing thing) {
-        super(thing, Enums.ManagementPoint.WATERTANK);
+    public OnectaWaterTankHandler(Thing thing, TimeZoneProvider timeZoneProvider) {
+        super(thing, Enums.ManagementPoint.WATERTANK, timeZoneProvider);
     }
 
     @Override

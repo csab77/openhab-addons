@@ -25,6 +25,7 @@ import org.openhab.binding.onecta.internal.handler.OnectaDeviceHandler;
 import org.openhab.binding.onecta.internal.handler.OnectaGatewayHandler;
 import org.openhab.binding.onecta.internal.handler.OnectaWaterTankHandler;
 import org.openhab.binding.onecta.internal.oauth2.auth.OAuthTokenRefresher;
+import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.io.net.http.HttpClientFactory;
 import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.Thing;
@@ -51,12 +52,14 @@ public class OnectaBridgeHandlerFactory extends BaseThingHandlerFactory {
 
     private final HttpClient httpClient;
     private final OAuthTokenRefresher tokenRefresher;
+    private final TimeZoneProvider timeZoneProvider;
 
     @Activate
     public OnectaBridgeHandlerFactory(@Reference HttpClientFactory httpClientFactory,
-            @Reference OAuthTokenRefresher tokenRefresher) {
+            @Reference OAuthTokenRefresher tokenRefresher, @Reference TimeZoneProvider timeZoneProvider) {
         this.httpClient = httpClientFactory.getCommonHttpClient();
         this.tokenRefresher = tokenRefresher;
+        this.timeZoneProvider = timeZoneProvider;
     }
 
     @Override
@@ -72,11 +75,11 @@ public class OnectaBridgeHandlerFactory extends BaseThingHandlerFactory {
             return new OnectaBridgeHandler((Bridge) thing,
                     new OnectaConnectionClient(httpClient, tokenRefresher, thing.getUID().getAsString()));
         } else if (thingTypeUID.equals(THING_TYPE_CLIMATECONTROL)) {
-            return new OnectaDeviceHandler(thing);
+            return new OnectaDeviceHandler(thing, timeZoneProvider);
         } else if (thingTypeUID.equals(THING_TYPE_GATEWAY)) {
-            return new OnectaGatewayHandler(thing);
+            return new OnectaGatewayHandler(thing, timeZoneProvider);
         } else if (thingTypeUID.equals(THING_TYPE_WATERTANK)) {
-            return new OnectaWaterTankHandler(thing);
+            return new OnectaWaterTankHandler(thing, timeZoneProvider);
         }
         return null;
     }

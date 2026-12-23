@@ -13,7 +13,8 @@
 package org.openhab.binding.onecta.internal.handler;
 
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
@@ -31,6 +32,7 @@ import org.openhab.binding.onecta.internal.exception.DaikinCommandRejectedExcept
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
 import org.openhab.binding.onecta.internal.service.DataTransportService;
 import org.openhab.binding.onecta.internal.type.TypeHandler;
+import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.QuantityType;
@@ -71,6 +73,7 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
 
     private final Logger logger = LoggerFactory.getLogger(AbstractOnectaHandler.class);
     private final Enums.ManagementPoint managementPointType;
+    private final TimeZoneProvider timeZoneProvider;
     // created with each initialization, because the configuration may have changed
     private volatile @Nullable DataTransportService dataTransportService;
     private int runningCommands;
@@ -81,8 +84,10 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
     /**
      * @param managementPointType the part of the unit that is represented by the thing
      */
-    protected AbstractOnectaHandler(Thing thing, Enums.ManagementPoint managementPointType) {
+    protected AbstractOnectaHandler(Thing thing, Enums.ManagementPoint managementPointType,
+            TimeZoneProvider timeZoneProvider) {
         super(thing);
+        this.timeZoneProvider = timeZoneProvider;
         this.managementPointType = managementPointType;
     }
 
@@ -338,11 +343,11 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
      * @param weekly the consumption of the days of the last week, followed by those of the current week
      * @param receivedAt the time at which the data was received
      */
-    protected static State getCurrentDayConsumption(Float @Nullable [] weekly, @Nullable LocalDateTime receivedAt) {
+    protected State getCurrentDayConsumption(Float @Nullable [] weekly, @Nullable Instant receivedAt) {
         if (receivedAt == null) {
             return UnDefType.UNDEF;
         }
-        int index = 7 + receivedAt.getDayOfWeek().getValue() - 1;
+        int index = 7 + receivedAt.atZone(timeZoneProvider.getTimeZone()).getDayOfWeek().getValue() - 1;
         return weekly == null || weekly.length <= index ? UnDefType.UNDEF
                 : TypeHandler.quantityType(weekly[index], Units.KILOWATT_HOUR);
     }
@@ -351,12 +356,12 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
      * @param monthly the consumption of the months of the last year, followed by those of the current year
      * @param receivedAt the time at which the data was received
      */
-    protected static State getCurrentYearConsumption(Float @Nullable [] monthly, @Nullable LocalDateTime receivedAt) {
+    protected State getCurrentYearConsumption(Float @Nullable [] monthly, @Nullable Instant receivedAt) {
         if (monthly == null || monthly.length < 24 || receivedAt == null) {
             return UnDefType.UNDEF;
         }
         double total = 0;
-        if (!isFirst2HoursOfYear(receivedAt)) {
+        if (!isFirstPeriodOfYear(receivedAt.atZone(timeZoneProvider.getTimeZone()))) {
             for (int i = 12; i < 24; i++) {
                 Float consumption = monthly[i];
                 if (consumption != null) {
@@ -367,7 +372,11 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
         return new QuantityType<>(Math.round(total * 10) / 10D, Units.KILOWATT_HOUR);
     }
 
-    private static boolean isFirst2HoursOfYear(LocalDateTime dateTime) {
+    /**
+     * Onecta records the consumption in periods of two hours. Before the first one of the year is complete, the values
+     * may still be those of the former year.
+     */
+    private static boolean isFirstPeriodOfYear(ZonedDateTime dateTime) {
         return dateTime.getDayOfYear() == 1 && dateTime.getHour() < 2;
     }
 

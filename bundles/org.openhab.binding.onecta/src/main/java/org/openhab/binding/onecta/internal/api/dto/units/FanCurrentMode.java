@@ -17,11 +17,14 @@ package org.openhab.binding.onecta.internal.api.dto.units;
  */
 public class FanCurrentMode {
     private String value;
-    private boolean settable;
+    private Boolean settable;
     private String[] values;
 
+    /**
+     * @return whether commands are allowed, which is assumed if Onecta does not state anything
+     */
     public boolean isSettable() {
-        return settable;
+        return !Boolean.FALSE.equals(settable);
     }
 
     public String[] getValues() {

@@ -262,6 +262,7 @@ public class DataTransportServiceTest {
 
     @Test
     public void settersWaterTankCLIMATECONTROLTest() throws DaikinCommunicationException {
+        allowAllCommands();
         final String unitId = "c9cd8376-a32d-423b-acff-a1b2c3d4e5f6";
         final Enums.ManagementPoint managementPoint = Enums.ManagementPoint.WATERTANK;
 
@@ -288,6 +289,7 @@ public class DataTransportServiceTest {
 
     @Test
     public void leavingWaterSetpointsAreSent() throws DaikinCommunicationException {
+        allowAllCommands();
         useReportedUnit(HEAT_PUMP);
 
         dataTransportService.setSetpointLeavingWaterTemperature(12f);
@@ -457,6 +459,14 @@ public class DataTransportServiceTest {
                 }]}""", Enums.ManagementPoint.CLIMATECONTROL);
 
         assertNull(dataTransportService.getCurrentFanspeed());
+    }
+
+    /**
+     * Some setpoints of the heat pump are read-only.
+     */
+    private void allowAllCommands() {
+        onectaData = new Units(List.of(
+                new Gson().fromJson(jsonString.replace("\"settable\": false", "\"settable\": true"), Unit[].class)));
     }
 
     private void useReportedUnit(String unitId) {

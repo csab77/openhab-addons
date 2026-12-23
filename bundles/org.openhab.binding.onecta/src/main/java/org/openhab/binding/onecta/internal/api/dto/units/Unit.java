@@ -12,8 +12,7 @@
  */
 package org.openhab.binding.onecta.internal.api.dto.units;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -33,7 +32,7 @@ public class Unit {
     private String embeddedId;
     private String timestamp;
     private GatewaySubValueBoolean isCloudConnectionUp;
-    private final transient LocalDateTime receivedAt = LocalDateTime.now(ZoneId.systemDefault());
+    private final transient Instant receivedAt = Instant.now();
 
     public String getId() {
         return id;
@@ -66,7 +65,7 @@ public class Unit {
     /**
      * @return the time at which this data was received from Onecta
      */
-    public LocalDateTime getReceivedAt() {
+    public Instant getReceivedAt() {
         return receivedAt;
     }
 

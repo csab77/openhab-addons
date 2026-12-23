@@ -15,6 +15,7 @@ package org.openhab.binding.onecta.internal.service;
 import static org.openhab.binding.onecta.internal.api.Enums.ManagementPoint;
 import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.*;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -65,7 +66,7 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
     @Override
     protected void startBackgroundDiscovery() {
         logger.debug("Starting background discovery");
-        thingHandler.setUnitsListener(this::scan);
+        thingHandler.setUnitsListener(this::updateResults);
         scan();
     }
 
@@ -73,6 +74,13 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
     protected void stopBackgroundDiscovery() {
         logger.debug("Stopping background discovery");
         thingHandler.setUnitsListener(null);
+    }
+
+    private void updateResults() {
+        Instant start = Instant.now();
+        scan();
+        // units that were removed from the account
+        removeOlderResults(start, thingHandler.getThing().getUID());
     }
 
     protected void scan() {

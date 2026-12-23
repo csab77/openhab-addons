@@ -16,15 +16,18 @@ package org.openhab.binding.onecta.internal.api.dto.units;
  * @author Alexander Drent - Initial contribution
  */
 public class FanSpeedFixed {
-    private boolean settable;
+    private Boolean settable;
     private Integer value;
     private Integer maxValue;
     private Integer minValue;
     private Integer stepValue;
     private String unit;
 
+    /**
+     * @return whether commands are allowed, which is assumed if Onecta does not state anything
+     */
     public boolean isSettable() {
-        return settable;
+        return !Boolean.FALSE.equals(settable);
     }
 
     public Integer getValue() {

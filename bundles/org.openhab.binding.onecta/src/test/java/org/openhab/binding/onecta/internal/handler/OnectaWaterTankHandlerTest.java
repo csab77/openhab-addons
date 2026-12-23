@@ -27,6 +27,8 @@ import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.thing.ThingStatus;
 
+import com.google.gson.JsonObject;
+
 /**
  * Tests for {@link OnectaWaterTankHandler}.
  *
@@ -64,6 +66,8 @@ public class OnectaWaterTankHandlerTest extends AbstractHandlerTest {
 
     @Test
     public void commandsAreSent() throws Exception {
+        setpointIsSettable(true);
+
         sendCommand(handler, CHANNEL_HWT_POWER, OnOffType.ON);
         sendCommand(handler, CHANNEL_HWT_POWERFUL_MODE, OnOffType.OFF);
         sendCommand(handler, CHANNEL_HWT_SETTEMP, new QuantityType<>("122 °F"));
@@ -75,7 +79,27 @@ public class OnectaWaterTankHandlerTest extends AbstractHandlerTest {
     }
 
     @Test
+    public void readOnlySetpointIsRejected() throws Exception {
+        setpointIsSettable(false);
+
+        sendCommand(handler, CHANNEL_HWT_SETTEMP, new QuantityType<>("45 °C"));
+
+        verify(connectionClient, never()).setCurrentTemperatureHotWaterSet(any(), any(), any(), anyFloat());
+        assertEquals(new QuantityType<>("50 °C"), updatedStates().get(CHANNEL_HWT_SETTEMP));
+    }
+
+    private void setpointIsSettable(boolean isSettable) {
+        JsonObject unit = readUnit(UNIT_HEAT_PUMP);
+        managementPoint(unit, "domesticHotWaterTank").getAsJsonObject("temperatureControl").getAsJsonObject("value")
+                .getAsJsonObject("operationModes").getAsJsonObject("heating").getAsJsonObject("setpoints")
+                .getAsJsonObject("domesticHotWaterTemperature").addProperty("settable", isSettable);
+        unitReports(unit);
+        handler.refreshDevice();
+    }
+
+    @Test
     public void setpointOutOfRangeIsRejected() throws Exception {
+        setpointIsSettable(true);
         clearInvocations(callback);
 
         sendCommand(handler, CHANNEL_HWT_SETTEMP, new QuantityType<>("70 °C"));

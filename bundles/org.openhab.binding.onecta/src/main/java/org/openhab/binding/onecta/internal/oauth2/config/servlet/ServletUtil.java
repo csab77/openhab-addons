@@ -75,12 +75,4 @@ public final class ServletUtil {
     public static boolean isParameterEnabled(HttpServletRequest request, String parameterName) {
         return "true".equalsIgnoreCase(getParameterValueOrDefault(request, parameterName, "false"));
     }
-
-    /**
-     * Checks whether a parameter is present in a request.
-     */
-    public static boolean isParameterPresent(HttpServletRequest request, String parameterName) {
-        String parameterValue = request.getParameter(parameterName);
-        return parameterValue != null && !parameterValue.trim().isEmpty();
-    }
 }

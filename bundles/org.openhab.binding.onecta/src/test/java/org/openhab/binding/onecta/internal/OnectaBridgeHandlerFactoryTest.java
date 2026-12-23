@@ -17,6 +17,7 @@ import static org.mockito.Mockito.*;
 import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.*;
 
 import java.lang.reflect.Field;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 
@@ -60,7 +61,8 @@ public class OnectaBridgeHandlerFactoryTest {
     @BeforeEach
     public void setUp() {
         when(httpClientFactoryMock.getCommonHttpClient()).thenReturn(mock(HttpClient.class));
-        handler = new OnectaBridgeHandlerFactory(httpClientFactoryMock, openHabOAuthTokenRefresher);
+        handler = new OnectaBridgeHandlerFactory(httpClientFactoryMock, openHabOAuthTokenRefresher,
+                ZoneId::systemDefault);
     }
 
     @Test

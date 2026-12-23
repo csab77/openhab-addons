@@ -152,7 +152,7 @@
 		<label>Heatup Mode</label>
 		<description>Heatup mode</description>
 		<tags>
-			<point>Control</point>
+			<point>Status</point>
 			<property>Mode</property>
 		</tags>
 		<state readOnly="true">
@@ -181,7 +181,7 @@
 		<label>Operation Mode</label>
 		<description>Operation mode</description>
 		<tags>
-			<point>Control</point>
+			<point>Status</point>
 			<property>Mode</property>
 		</tags>
 		<state readOnly="true">
@@ -196,7 +196,7 @@
 		<label>Setpoint Mode</label>
 		<description>Set point mode</description>
 		<tags>
-			<point>Control</point>
+			<point>Status</point>
 			<property>Mode</property>
 		</tags>
 		<state readOnly="true">
@@ -260,259 +260,259 @@
 		<description>Heating Consumption</description>
 		<channels>
 			<channel id="energy-heating-day-0" typeId="energy-advanced">
-				<label>Energy Heating 00:00-1</label>
+				<label>Heating Yesterday 00:00</label>
 				<description>The energy usage for heating yesterday (00:00 - 02:00)</description>
 			</channel>
 			<channel id="energy-heating-day-1" typeId="energy-advanced">
-				<label>Energy Heating 02:00-1</label>
+				<label>Heating Yesterday 02:00</label>
 				<description>The energy usage for heating yesterday (02:00 - 04:00)</description>
 			</channel>
 			<channel id="energy-heating-day-2" typeId="energy-advanced">
-				<label>Energy Heating 04:00-1</label>
+				<label>Heating Yesterday 04:00</label>
 				<description>The energy usage for heating yesterday (04:00 - 06:00)</description>
 			</channel>
 			<channel id="energy-heating-day-3" typeId="energy-advanced">
-				<label>Energy Heating 06:00-1</label>
+				<label>Heating Yesterday 06:00</label>
 				<description>The energy usage for heating yesterday (06:00 - 08:00)</description>
 			</channel>
 			<channel id="energy-heating-day-4" typeId="energy-advanced">
-				<label>Energy Heating 08:00-1</label>
+				<label>Heating Yesterday 08:00</label>
 				<description>The energy usage for heating yesterday (08:00 - 10:00)</description>
 			</channel>
 			<channel id="energy-heating-day-5" typeId="energy-advanced">
-				<label>Energy Heating 10:00-1</label>
+				<label>Heating Yesterday 10:00</label>
 				<description>The energy usage for heating yesterday (10:00 - 12:00)</description>
 			</channel>
 			<channel id="energy-heating-day-6" typeId="energy-advanced">
-				<label>Energy Heating 12:00-1</label>
+				<label>Heating Yesterday 12:00</label>
 				<description>The energy usage for heating yesterday (12:00 - 14:00)</description>
 			</channel>
 			<channel id="energy-heating-day-7" typeId="energy-advanced">
-				<label>Energy Heating 14:00-1</label>
+				<label>Heating Yesterday 14:00</label>
 				<description>The energy usage for heating yesterday (14:00 - 16:00)</description>
 			</channel>
 			<channel id="energy-heating-day-8" typeId="energy-advanced">
-				<label>Energy Heating 16:00-1</label>
+				<label>Heating Yesterday 16:00</label>
 				<description>The energy usage for heating yesterday (16:00 - 18:00)</description>
 			</channel>
 			<channel id="energy-heating-day-9" typeId="energy-advanced">
-				<label>Energy Heating 18:00-1</label>
+				<label>Heating Yesterday 18:00</label>
 				<description>The energy usage for heating yesterday (18:00 - 20:00)</description>
 			</channel>
 			<channel id="energy-heating-day-10" typeId="energy-advanced">
-				<label>Energy Heating 20:00-1</label>
+				<label>Heating Yesterday 20:00</label>
 				<description>The energy usage for heating yesterday (20:00 - 22:00)</description>
 			</channel>
 			<channel id="energy-heating-day-11" typeId="energy-advanced">
-				<label>Energy Heating 22:00-1</label>
+				<label>Heating Yesterday 22:00</label>
 				<description>The energy usage for heating yesterday (22:00 - 24:00)</description>
 			</channel>
 			<channel id="energy-heating-day-12" typeId="energy-advanced">
-				<label>Energy Heating 00:00</label>
+				<label>Heating Today 00:00</label>
 				<description>The energy usage for heating today (00:00 - 02:00)</description>
 			</channel>
 			<channel id="energy-heating-day-13" typeId="energy-advanced">
-				<label>Energy Heating 02:00</label>
+				<label>Heating Today 02:00</label>
 				<description>The energy usage for heating today (02:00 - 04:00)</description>
 			</channel>
 			<channel id="energy-heating-day-14" typeId="energy-advanced">
-				<label>Energy Heating 04:00</label>
+				<label>Heating Today 04:00</label>
 				<description>The energy usage for heating today (04:00 - 06:00)</description>
 			</channel>
 			<channel id="energy-heating-day-15" typeId="energy-advanced">
-				<label>Energy Heating 06:00</label>
+				<label>Heating Today 06:00</label>
 				<description>The energy usage for heating today (06:00 - 08:00)</description>
 			</channel>
 			<channel id="energy-heating-day-16" typeId="energy-advanced">
-				<label>Energy Heating 08:00</label>
+				<label>Heating Today 08:00</label>
 				<description>The energy usage for heating today (08:00 - 10:00)</description>
 			</channel>
 			<channel id="energy-heating-day-17" typeId="energy-advanced">
-				<label>Energy Heating 10:00</label>
+				<label>Heating Today 10:00</label>
 				<description>The energy usage for heating today (10:00 - 12:00)</description>
 			</channel>
 			<channel id="energy-heating-day-18" typeId="energy-advanced">
-				<label>Energy Heating 12:00</label>
+				<label>Heating Today 12:00</label>
 				<description>The energy usage for heating today (12:00 - 14:00)</description>
 			</channel>
 			<channel id="energy-heating-day-19" typeId="energy-advanced">
-				<label>Energy Heating 14:00</label>
+				<label>Heating Today 14:00</label>
 				<description>The energy usage for heating today (14:00 - 16:00)</description>
 			</channel>
 			<channel id="energy-heating-day-20" typeId="energy-advanced">
-				<label>Energy Heating 16:00</label>
+				<label>Heating Today 16:00</label>
 				<description>The energy usage for heating today (16:00 - 18:00)</description>
 			</channel>
 			<channel id="energy-heating-day-21" typeId="energy-advanced">
-				<label>Energy Heating 18:00</label>
+				<label>Heating Today 18:00</label>
 				<description>The energy usage for heating today (18:00 - 20:00)</description>
 			</channel>
 			<channel id="energy-heating-day-22" typeId="energy-advanced">
-				<label>Energy Heating 20:00</label>
+				<label>Heating Today 20:00</label>
 				<description>The energy usage for heating today (20:00 - 22:00)</description>
 			</channel>
 			<channel id="energy-heating-day-23" typeId="energy-advanced">
-				<label>Energy Heating 22:00</label>
+				<label>Heating Today 22:00</label>
 				<description>The energy usage for heating today (22:00 - 24:00)</description>
 			</channel>
 			<channel id="energy-heating-week-0" typeId="energy-advanced">
-				<label>Energy Heating Mon-1</label>
+				<label>Heating Last Week Mon</label>
 				<description>The energy usage for heating last week Monday</description>
 			</channel>
 			<channel id="energy-heating-week-1" typeId="energy-advanced">
-				<label>Energy Heating Tue-1</label>
+				<label>Heating Last Week Tue</label>
 				<description>The energy usage for heating last week Tuesday</description>
 			</channel>
 			<channel id="energy-heating-week-2" typeId="energy-advanced">
-				<label>Energy Heating Wed-1</label>
+				<label>Heating Last Week Wed</label>
 				<description>The energy usage for heating last week Wednesday</description>
 			</channel>
 			<channel id="energy-heating-week-3" typeId="energy-advanced">
-				<label>Energy Heating Thu-1</label>
+				<label>Heating Last Week Thu</label>
 				<description>The energy usage for heating last week Thursday</description>
 			</channel>
 			<channel id="energy-heating-week-4" typeId="energy-advanced">
-				<label>Energy Heating Fri-1</label>
+				<label>Heating Last Week Fri</label>
 				<description>The energy usage for heating last week Friday</description>
 			</channel>
 			<channel id="energy-heating-week-5" typeId="energy-advanced">
-				<label>Energy Heating Sat-1</label>
+				<label>Heating Last Week Sat</label>
 				<description>The energy usage for heating last week Saturday</description>
 			</channel>
 			<channel id="energy-heating-week-6" typeId="energy-advanced">
-				<label>Energy Heating Sun-1</label>
+				<label>Heating Last Week Sun</label>
 				<description>The energy usage for heating last week Sunday</description>
 			</channel>
 			<channel id="energy-heating-week-7" typeId="energy-advanced">
-				<label>Energy Heating Mon</label>
+				<label>Heating This Week Mon</label>
 				<description>The energy usage for heating current week Monday</description>
 			</channel>
 			<channel id="energy-heating-week-8" typeId="energy-advanced">
-				<label>Energy Heating Tue</label>
+				<label>Heating This Week Tue</label>
 				<description>The energy usage for heating current week Tuesday</description>
 			</channel>
 			<channel id="energy-heating-week-9" typeId="energy-advanced">
-				<label>Energy Heating Wed</label>
+				<label>Heating This Week Wed</label>
 				<description>The energy usage for heating current week Wednesday</description>
 			</channel>
 			<channel id="energy-heating-week-10" typeId="energy-advanced">
-				<label>Energy Heating Thu</label>
+				<label>Heating This Week Thu</label>
 				<description>The energy usage for heating current week Thursday</description>
 			</channel>
 			<channel id="energy-heating-week-11" typeId="energy-advanced">
-				<label>Energy Heating Fri</label>
+				<label>Heating This Week Fri</label>
 				<description>The energy usage for heating current week Friday</description>
 			</channel>
 			<channel id="energy-heating-week-12" typeId="energy-advanced">
-				<label>Energy Heating Sat</label>
+				<label>Heating This Week Sat</label>
 				<description>The energy usage for heating current week Saturday</description>
 			</channel>
 			<channel id="energy-heating-week-13" typeId="energy-advanced">
-				<label>Energy Heating Sun</label>
+				<label>Heating This Week Sun</label>
 				<description>The energy usage for heating current week Sunday</description>
 			</channel>
 			<channel id="energy-heating-month-0" typeId="energy-advanced">
-				<label>Energy Heating Jan-1</label>
+				<label>Heating Last Year Jan</label>
 				<description>The energy usage for heating last year January</description>
 			</channel>
 			<channel id="energy-heating-month-1" typeId="energy-advanced">
-				<label>Energy Heating Feb-1</label>
+				<label>Heating Last Year Feb</label>
 				<description>The energy usage for heating last year February</description>
 			</channel>
 			<channel id="energy-heating-month-2" typeId="energy-advanced">
-				<label>Energy Heating Mar-1</label>
+				<label>Heating Last Year Mar</label>
 				<description>The energy usage for heating last year March</description>
 			</channel>
 			<channel id="energy-heating-month-3" typeId="energy-advanced">
-				<label>Energy Heating Apr-1</label>
+				<label>Heating Last Year Apr</label>
 				<description>The energy usage for heating last year April</description>
 			</channel>
 			<channel id="energy-heating-month-4" typeId="energy-advanced">
-				<label>Energy Heating May-1</label>
+				<label>Heating Last Year May</label>
 				<description>The energy usage for heating last year May</description>
 			</channel>
 			<channel id="energy-heating-month-5" typeId="energy-advanced">
-				<label>Energy Heating Jun-1</label>
+				<label>Heating Last Year Jun</label>
 				<description>The energy usage for heating last year June</description>
 			</channel>
 			<channel id="energy-heating-month-6" typeId="energy-advanced">
-				<label>Energy Heating Jul-1</label>
+				<label>Heating Last Year Jul</label>
 				<description>The energy usage for heating last year July</description>
 			</channel>
 			<channel id="energy-heating-month-7" typeId="energy-advanced">
-				<label>Energy Heating Aug-1</label>
+				<label>Heating Last Year Aug</label>
 				<description>The energy usage for heating last year August</description>
 			</channel>
 			<channel id="energy-heating-month-8" typeId="energy-advanced">
-				<label>Energy Heating Sep-1</label>
+				<label>Heating Last Year Sep</label>
 				<description>The energy usage for heating last year September</description>
 			</channel>
 			<channel id="energy-heating-month-9" typeId="energy-advanced">
-				<label>Energy Heating Oct-1</label>
+				<label>Heating Last Year Oct</label>
 				<description>The energy usage for heating last year October</description>
 			</channel>
 			<channel id="energy-heating-month-10" typeId="energy-advanced">
-				<label>Energy Heating Nov-1</label>
+				<label>Heating Last Year Nov</label>
 				<description>The energy usage for heating last year November</description>
 			</channel>
 			<channel id="energy-heating-month-11" typeId="energy-advanced">
-				<label>Energy Heating Dec-1</label>
+				<label>Heating Last Year Dec</label>
 				<description>The energy usage for heating last year December</description>
 			</channel>
 			<channel id="energy-heating-month-12" typeId="energy-advanced">
-				<label>Energy Heating Jan</label>
+				<label>Heating This Year Jan</label>
 				<description>The energy usage for heating current year January</description>
 			</channel>
 			<channel id="energy-heating-month-13" typeId="energy-advanced">
-				<label>Energy Heating Feb</label>
+				<label>Heating This Year Feb</label>
 				<description>The energy usage for heating current year February</description>
 			</channel>
 			<channel id="energy-heating-month-14" typeId="energy-advanced">
-				<label>Energy Heating Mar</label>
+				<label>Heating This Year Mar</label>
 				<description>The energy usage for heating current year March</description>
 			</channel>
 			<channel id="energy-heating-month-15" typeId="energy-advanced">
-				<label>Energy Heating Apr</label>
+				<label>Heating This Year Apr</label>
 				<description>The energy usage for heating current year April</description>
 			</channel>
 			<channel id="energy-heating-month-16" typeId="energy-advanced">
-				<label>Energy Heating May</label>
+				<label>Heating This Year May</label>
 				<description>The energy usage for heating current year May</description>
 			</channel>
 			<channel id="energy-heating-month-17" typeId="energy-advanced">
-				<label>Energy Heating Jun</label>
+				<label>Heating This Year Jun</label>
 				<description>The energy usage for heating current year June</description>
 			</channel>
 			<channel id="energy-heating-month-18" typeId="energy-advanced">
-				<label>Energy Heating Jul</label>
+				<label>Heating This Year Jul</label>
 				<description>The energy usage for heating current year July</description>
 			</channel>
 			<channel id="energy-heating-month-19" typeId="energy-advanced">
-				<label>Energy Heating Aug</label>
+				<label>Heating This Year Aug</label>
 				<description>The energy usage for heating current year August</description>
 			</channel>
 			<channel id="energy-heating-month-20" typeId="energy-advanced">
-				<label>Energy Heating Sep</label>
+				<label>Heating This Year Sep</label>
 				<description>The energy usage for heating current year September</description>
 			</channel>
 			<channel id="energy-heating-month-21" typeId="energy-advanced">
-				<label>Energy Heating Oct</label>
+				<label>Heating This Year Oct</label>
 				<description>The energy usage for heating current year October</description>
 			</channel>
 			<channel id="energy-heating-month-22" typeId="energy-advanced">
-				<label>Energy Heating Nov</label>
+				<label>Heating This Year Nov</label>
 				<description>The energy usage for heating current year November</description>
 			</channel>
 			<channel id="energy-heating-month-23" typeId="energy-advanced">
-				<label>Energy Heating Dec</label>
+				<label>Heating This Year Dec</label>
 				<description>The energy usage for heating current year December</description>
 			</channel>
 			<channel id="energy-heating-current-day" typeId="energy">
-				<label>Energy Heating Day</label>
+				<label>Heating Today</label>
 				<description>The energy usage for heating current day total</description>
 			</channel>
 			<channel id="energy-heating-current-year" typeId="energy">
-				<label>Energy Heating Year</label>
+				<label>Heating This Year</label>
 				<description>The energy usage for heating current year total</description>
 			</channel>
 		</channels>

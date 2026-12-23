@@ -66,7 +66,7 @@
         },
         "wifiConnectionSSID": {
           "settable": false,
-          "value": "Goliath"
+          "value": "HomeWifi"
         },
         "wifiConnectionStrength": {
           "settable": false,

@@ -177,6 +177,10 @@ public class DeviceDiscoveryServiceTest {
 
         assertTrue(discoveredResults().containsKey(new ThingUID(THING_TYPE_CLIMATECONTROL, BRIDGE_UID, REGULAR_UNIT)));
 
+        when(bridgeHandlerMock.getUnits()).thenReturn(List.of());
+        listener.getValue().run();
+        verify(discoveryListenerMock).removeOlderResults(eq(discoveryService), any(), any(), eq(BRIDGE_UID));
+
         discoveryService.stopBackgroundDiscovery();
         verify(bridgeHandlerMock).setUnitsListener(null);
     }

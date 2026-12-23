@@ -19,7 +19,7 @@ import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstant
 import static org.openhab.binding.onecta.internal.constants.OnectaClimateControlConstants.*;
 
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Map;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -354,12 +354,43 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
 
     @Test
     public void leavingWaterSetpointsAreSent() throws Exception {
-        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_HEAT_PUMP);
+        JsonObject unit = readUnit(UNIT_HEAT_PUMP);
+        setpoint(unit, "leavingWaterOffset").addProperty("settable", true);
+        OnectaDeviceHandler handler = createInitializedHandler(unit);
         assertEquals(new QuantityType<>("0 °C"), updatedStates().get(CHANNEL_AC_SETPOINT_LEAVINGWATER_OFFSET));
 
         sendCommand(handler, CHANNEL_AC_SETPOINT_LEAVINGWATER_OFFSET, new QuantityType<>("-2 °C"));
 
         verify(connectionClient).setSetpointLeavingWaterOffset(eq(UNIT_HEAT_PUMP), any(), any(), eq(-2f));
+    }
+
+    @Test
+    public void commandsForReadOnlySettingsAreRejected() throws Exception {
+        JsonObject unit = readUnit(UNIT_HEAT_PUMP);
+        JsonObject climateControl = managementPoint(unit, CLIMATE_CONTROL);
+        climateControl.getAsJsonObject("onOffMode").addProperty("settable", false);
+        OnectaDeviceHandler handler = createInitializedHandler(unit);
+
+        sendCommand(handler, CHANNEL_AC_SETPOINT_LEAVINGWATER_OFFSET, new QuantityType<>("-2 °C"));
+        sendCommand(handler, CHANNEL_AC_POWER, OnOffType.ON);
+        sendCommand(handler, CHANNEL_AC_STREAMER, OnOffType.ON);
+        verify(connectionClient, never()).setSetpointLeavingWaterOffset(any(), any(), any(), anyFloat());
+        verify(connectionClient, never()).setPowerOnOff(any(), any(), any());
+        verify(connectionClient, never()).setStreamerMode(any(), any(), any());
+
+        climateControl.getAsJsonObject("onOffMode").remove("settable");
+        unitReports(unit);
+        handler.refreshDevice();
+        sendCommand(handler, CHANNEL_AC_POWER, OnOffType.ON);
+        verify(connectionClient).setPowerOnOff(any(), any(), any());
+    }
+
+    private static JsonObject setpoint(JsonObject unit, String name) {
+        JsonObject climateControl = managementPoint(unit, CLIMATE_CONTROL);
+        String mode = climateControl.getAsJsonObject("operationMode").get("value").getAsString();
+        return climateControl.getAsJsonObject("temperatureControl").getAsJsonObject("value")
+                .getAsJsonObject("operationModes").getAsJsonObject(mode).getAsJsonObject("setpoints")
+                .getAsJsonObject(name);
     }
 
     @ParameterizedTest
@@ -682,11 +713,14 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
             weekly[i] = (float) i;
         }
 
-        assertEquals(new QuantityType<>("7 kWh"),
-                AbstractOnectaHandler.getCurrentDayConsumption(weekly, LocalDateTime.of(2026, 12, 21, 0, 0)));
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+
+        // Sunday and Monday in the time zone of openHAB
         assertEquals(new QuantityType<>("13 kWh"),
-                AbstractOnectaHandler.getCurrentDayConsumption(weekly, LocalDateTime.of(2026, 12, 27, 23, 59)));
-        assertEquals(UnDefType.UNDEF, AbstractOnectaHandler.getCurrentDayConsumption(weekly, null));
+                handler.getCurrentDayConsumption(weekly, Instant.parse("2026-12-20T22:59:00Z")));
+        assertEquals(new QuantityType<>("7 kWh"),
+                handler.getCurrentDayConsumption(weekly, Instant.parse("2026-12-20T23:00:00Z")));
+        assertEquals(UnDefType.UNDEF, handler.getCurrentDayConsumption(weekly, null));
     }
 
     @Test

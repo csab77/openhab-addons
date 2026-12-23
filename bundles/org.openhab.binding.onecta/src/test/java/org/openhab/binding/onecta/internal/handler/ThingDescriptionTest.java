@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.QuantityType;
@@ -57,9 +58,9 @@ public class ThingDescriptionTest extends AbstractHandlerTest {
     private static final Path DESCRIPTIONS = Path.of("src/main/resources/OH-INF/thing");
 
     private static Stream<Arguments> handlers() {
-        Function<Thing, AbstractOnectaHandler> climateControl = OnectaDeviceHandler::new;
-        Function<Thing, AbstractOnectaHandler> gateway = OnectaGatewayHandler::new;
-        Function<Thing, AbstractOnectaHandler> waterTank = OnectaWaterTankHandler::new;
+        BiFunction<Thing, TimeZoneProvider, AbstractOnectaHandler> climateControl = OnectaDeviceHandler::new;
+        BiFunction<Thing, TimeZoneProvider, AbstractOnectaHandler> gateway = OnectaGatewayHandler::new;
+        BiFunction<Thing, TimeZoneProvider, AbstractOnectaHandler> waterTank = OnectaWaterTankHandler::new;
         return Stream.of(
                 Arguments.of("onecta-climatecontrol.xml", THING_TYPE_CLIMATECONTROL, climateControl,
                         UNIT_VERTICAL_SWING),
@@ -70,7 +71,7 @@ public class ThingDescriptionTest extends AbstractHandlerTest {
     @ParameterizedTest
     @MethodSource("handlers")
     public void handlerUpdatesExactlyTheDescribedChannels(String file, ThingTypeUID thingTypeUID,
-            Function<Thing, AbstractOnectaHandler> constructor, String unitId) throws Exception {
+            BiFunction<Thing, TimeZoneProvider, AbstractOnectaHandler> constructor, String unitId) throws Exception {
         JsonObject unit = readUnit(unitId);
         // the heat pump of the example does not report the consumption of its tank
         JsonElement consumption = managementPoint(readUnit(UNIT_VERTICAL_SWING), "climateControl")

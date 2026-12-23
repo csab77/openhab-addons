@@ -13,7 +13,7 @@
 package org.openhab.binding.onecta.internal.service;
 
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -117,6 +117,28 @@ public class DataTransportService {
         refreshUnit();
     }
 
+    /**
+     * Commands that the unit does not support would only waste one of the few requests per day.
+     */
+    private void requireSettable(Function<ManagementPoint, @Nullable GatewaySubValueString> selector, String name)
+            throws DaikinCommandRejectedException {
+        ManagementPoint managementPoint = getManagementPoint(managementPointType);
+        if (managementPoint == null) {
+            throw new DaikinCommandRejectedException("There is no data of unit " + unitId);
+        }
+        GatewaySubValueString setting = selector.apply(managementPoint);
+        if (setting == null) {
+            throw new DaikinCommandRejectedException("The unit has no " + name);
+        }
+        requireSettable(setting.isSettable(), name);
+    }
+
+    private static void requireSettable(boolean isSettable, String name) throws DaikinCommandRejectedException {
+        if (!isSettable) {
+            throw new DaikinCommandRejectedException("The unit currently does not allow to change the " + name);
+        }
+    }
+
     private void applyAcceptedValue(Function<ManagementPoint, @Nullable GatewaySubValueString> selector, String value)
             throws DaikinCommandRejectedException {
         applyAcceptedChange(managementPoint -> Optional.ofNullable(selector.apply(managementPoint))
@@ -139,7 +161,7 @@ public class DataTransportService {
     /**
      * @return the time at which the data was received, or {@code null} if there is none
      */
-    public @Nullable LocalDateTime getReceivedAt() {
+    public @Nullable Instant getReceivedAt() {
         Unit unit = this.unit;
         return unit == null ? null : unit.getReceivedAt();
     }
@@ -201,6 +223,7 @@ public class DataTransportService {
     }
 
     public void setCurrentOperationMode(Enums.OperationMode value) throws DaikinCommunicationException {
+        requireSettable(ManagementPoint::getOperationMode, "operation mode");
         getConnectionClient().setCurrentOperationMode(unitId, getEmbeddedId(), value);
         applyAcceptedValue(ManagementPoint::getOperationMode, value.getValue());
     }
@@ -334,6 +357,7 @@ public class DataTransportService {
         if (setting == null) {
             throw new DaikinCommandRejectedException("The unit has no " + name + " in the current operation mode");
         }
+        requireSettable(setting.isSettable(), name);
         String[] supportedValues = setting.getValues();
         if (supportedValues != null && !List.of(supportedValues).contains(value)) {
             throw new DaikinCommandRejectedException(
@@ -346,6 +370,7 @@ public class DataTransportService {
         if (setting == null) {
             throw new DaikinCommandRejectedException("The unit has no fan levels in the current operation mode");
         }
+        requireSettable(setting.isSettable(), "fan level");
         Integer min = setting.getMinValue();
         Integer max = setting.getMaxValue();
         if (min != null && level < min || max != null && level > max) {
@@ -369,11 +394,13 @@ public class DataTransportService {
     }
 
     public void setPowerOnOff(Enums.OnOff value) throws DaikinCommunicationException {
+        requireSettable(ManagementPoint::getOnOffMode, "power switch");
         getConnectionClient().setPowerOnOff(unitId, getEmbeddedId(), value);
         applyAcceptedValue(ManagementPoint::getOnOffMode, value.getValue());
     }
 
     public void setPowerfulModeOnOff(Enums.OnOff value) throws DaikinCommunicationException {
+        requireSettable(ManagementPoint::getPowerfulMode, "powerful mode");
         getConnectionClient().setPowerfulModeOnOff(unitId, getEmbeddedId(), value);
         applyAcceptedValue(ManagementPoint::getPowerfulMode, value.getValue());
     }
@@ -386,6 +413,7 @@ public class DataTransportService {
     }
 
     public void setEconoMode(Enums.OnOff value) throws DaikinCommunicationException {
+        requireSettable(ManagementPoint::getEconoMode, "econo mode");
         getConnectionClient().setEconoMode(unitId, getEmbeddedId(), value);
         applyAcceptedValue(ManagementPoint::getEconoMode, value.getValue());
     }
@@ -421,6 +449,7 @@ public class DataTransportService {
         if (setpoint == null) {
             throw new DaikinCommandRejectedException("The unit has no such setpoint in the current operation mode");
         }
+        requireSettable(setpoint.isSettable(), "setpoint");
         Float min = setpoint.getMinValue();
         Float max = setpoint.getMaxValue();
         Float step = setpoint.getStepValue();
@@ -590,6 +619,7 @@ public class DataTransportService {
     }
 
     public void setStreamerMode(Enums.OnOff value) throws DaikinCommunicationException {
+        requireSettable(ManagementPoint::getStreamerMode, "streamer");
         getConnectionClient().setStreamerMode(unitId, getEmbeddedId(), value);
         applyAcceptedValue(ManagementPoint::getStreamerMode, value.getValue());
     }

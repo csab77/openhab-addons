@@ -19,14 +19,15 @@ import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstant
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -38,6 +39,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.openhab.binding.onecta.internal.api.OnectaConnectionClient;
 import org.openhab.binding.onecta.internal.api.dto.units.Unit;
 import org.openhab.core.config.core.Configuration;
+import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
@@ -73,6 +75,7 @@ public abstract class AbstractHandlerTest {
     /** heat pump with leaving water setpoints and a hot water tank, but without fan control */
     protected static final String UNIT_HEAT_PUMP = "c9cd8376-a32d-423b-acff-a1b2c3d4e5f6";
 
+    private static final ZoneId TIME_ZONE = ZoneId.of("Europe/Amsterdam");
     private static final ThingUID BRIDGE_UID = new ThingUID(THING_TYPE_BRIDGE, "account");
 
     protected @Mock @NonNullByDefault({}) ThingHandlerCallback callback;
@@ -112,10 +115,10 @@ public abstract class AbstractHandlerTest {
     }
 
     protected <H extends AbstractOnectaHandler> H createHandler(ThingTypeUID thingTypeUID,
-            Function<Thing, H> constructor, String unitId) {
+            BiFunction<Thing, TimeZoneProvider, H> constructor, String unitId) {
         thing = ThingBuilder.create(thingTypeUID, new ThingUID(thingTypeUID, BRIDGE_UID, "unit")).withBridge(BRIDGE_UID)
                 .withConfiguration(new Configuration(Map.of(CONFIG_PAR_UNITID, unitId))).build();
-        H handler = constructor.apply(thing);
+        H handler = constructor.apply(thing, () -> TIME_ZONE);
         handler.setCallback(callback);
         handler.updateScheduler = updateScheduler;
         return handler;
