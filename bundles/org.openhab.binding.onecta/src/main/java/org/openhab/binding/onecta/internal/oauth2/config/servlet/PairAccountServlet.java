@@ -19,7 +19,13 @@ import java.util.stream.Collectors;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.core.thing.ThingRegistry;
 import org.openhab.core.thing.ThingUID;
+import org.osgi.service.component.annotations.Activate;
+import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletName;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletPattern;
 
+import jakarta.servlet.Servlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -28,6 +34,9 @@ import jakarta.servlet.http.HttpServletResponse;
  *
  * @author Björn Lange - Initial Contribution
  */
+@Component(service = Servlet.class, immediate = true)
+@HttpWhiteboardServletName(ServletUtil.ROOT_PATH + "/pair")
+@HttpWhiteboardServletPattern(ServletUtil.ROOT_PATH + "/pair")
 @NonNullByDefault
 public final class PairAccountServlet extends AbstractShowPageServlet {
     private static final long serialVersionUID = 6565378471951635420L;
@@ -57,7 +66,8 @@ public final class PairAccountServlet extends AbstractShowPageServlet {
      * @param resourceLoader Loader for resources.
      * @param thingRegistry openHAB thing registry.
      */
-    public PairAccountServlet(ResourceLoader resourceLoader, ThingRegistry thingRegistry) {
+    @Activate
+    public PairAccountServlet(@Reference ResourceLoader resourceLoader, @Reference ThingRegistry thingRegistry) {
         super(resourceLoader);
         this.thingRegistry = thingRegistry;
     }

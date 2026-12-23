@@ -19,9 +19,13 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.osgi.service.component.annotations.Activate;
+import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletName;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletPattern;
 
+import jakarta.servlet.Servlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -30,6 +34,9 @@ import jakarta.servlet.http.HttpServletResponse;
  *
  * @author Björn Lange - Initial Contribution
  */
+@Component(service = Servlet.class, immediate = true)
+@HttpWhiteboardServletName(ServletUtil.ROOT_PATH + "/success")
+@HttpWhiteboardServletPattern(ServletUtil.ROOT_PATH + "/success")
 @NonNullByDefault
 public class SuccessServlet extends AbstractShowPageServlet {
     private static final long serialVersionUID = 7013060161686096950L;
@@ -44,14 +51,13 @@ public class SuccessServlet extends AbstractShowPageServlet {
 
     private static final Set<String> SUPPORTED_LANGUAGES = Set.of("da", "nl", "en", "fr", "de", "it", "nb", "es");
 
-    private final Logger logger = LoggerFactory.getLogger(SuccessServlet.class);
-
     /**
      * Creates a new {@link SuccessServlet}.
      *
      * @param resourceLoader Loader for resources.
      */
-    public SuccessServlet(ResourceLoader resourceLoader) {
+    @Activate
+    public SuccessServlet(@Reference ResourceLoader resourceLoader) {
         super(resourceLoader);
     }
 

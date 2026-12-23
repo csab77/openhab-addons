@@ -28,12 +28,18 @@ import org.openhab.core.auth.client.oauth2.AccessTokenResponse;
 import org.openhab.core.auth.client.oauth2.OAuthClientService;
 import org.openhab.core.auth.client.oauth2.OAuthFactory;
 import org.openhab.core.auth.client.oauth2.OAuthResponseException;
+import org.openhab.core.common.ThreadPoolManager;
+import org.osgi.service.component.annotations.Activate;
+import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Deactivate;
+import org.osgi.service.component.annotations.Reference;
 
 /**
  * {@link OAuthAuthorizationHandler} implementation handling the OAuth 2 authorization via openHAB services.
  *
  * @author Björn Lange - Initial Contribution
  */
+@Component(service = OAuthAuthorizationHandler.class)
 @NonNullByDefault
 public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHandler {
     private static final String TOKEN_URL = OnectaBridgeConstants.THIRD_PARTY_ENDPOINTS_BASENAME + "/token";
@@ -42,7 +48,8 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
     private static final long AUTHORIZATION_TIMEOUT_IN_MINUTES = 5;
 
     private final OAuthFactory oauthFactory;
-    private final ScheduledExecutorService scheduler;
+    private final ScheduledExecutorService scheduler = ThreadPoolManager
+            .getScheduledPool(ThreadPoolManager.THREAD_POOL_NAME_COMMON);
 
     @Nullable
     private OAuthClientService oauthClientService;
@@ -59,11 +66,15 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
      * Creates a new {@link OAuthAuthorizationHandlerImpl}.
      *
      * @param oauthFactory Factory for accessing the {@link OAuthClientService}.
-     * @param scheduler System-wide scheduler.
      */
-    public OAuthAuthorizationHandlerImpl(OAuthFactory oauthFactory, ScheduledExecutorService scheduler) {
+    @Activate
+    public OAuthAuthorizationHandlerImpl(@Reference OAuthFactory oauthFactory) {
         this.oauthFactory = oauthFactory;
-        this.scheduler = scheduler;
+    }
+
+    @Deactivate
+    protected void deactivate() {
+        cancelAuthorization();
     }
 
     @Override

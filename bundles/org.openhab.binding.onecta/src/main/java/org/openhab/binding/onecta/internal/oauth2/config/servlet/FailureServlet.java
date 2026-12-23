@@ -15,7 +15,13 @@ package org.openhab.binding.onecta.internal.oauth2.config.servlet;
 import java.io.IOException;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.osgi.service.component.annotations.Activate;
+import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletName;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletPattern;
 
+import jakarta.servlet.Servlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -24,6 +30,9 @@ import jakarta.servlet.http.HttpServletResponse;
  *
  * @author Björn Lange - Initial Contribution
  */
+@Component(service = Servlet.class, immediate = true)
+@HttpWhiteboardServletName(ServletUtil.ROOT_PATH + "/failure")
+@HttpWhiteboardServletPattern(ServletUtil.ROOT_PATH + "/failure")
 @NonNullByDefault
 public class FailureServlet extends AbstractShowPageServlet {
     private static final long serialVersionUID = -5195984256535664942L;
@@ -52,7 +61,8 @@ public class FailureServlet extends AbstractShowPageServlet {
      *
      * @param resourceLoader Loader to use for resources.
      */
-    public FailureServlet(ResourceLoader resourceLoader) {
+    @Activate
+    public FailureServlet(@Reference ResourceLoader resourceLoader) {
         super(resourceLoader);
     }
 

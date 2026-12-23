@@ -23,9 +23,15 @@ import org.openhab.binding.onecta.internal.oauth2.config.exception.NoOngoingAuth
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingRegistry;
 import org.openhab.core.thing.ThingUID;
+import org.osgi.service.component.annotations.Activate;
+import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletName;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletPattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jakarta.servlet.Servlet;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
@@ -35,6 +41,9 @@ import jakarta.servlet.http.HttpServletRequest;
  *
  * @author Björn Lange - Initial Contribution
  */
+@Component(service = Servlet.class, immediate = true)
+@HttpWhiteboardServletName(ServletUtil.ROOT_PATH + "/result")
+@HttpWhiteboardServletPattern(ServletUtil.ROOT_PATH + "/result")
 @NonNullByDefault
 public final class ResultServlet extends AbstractRedirectionServlet {
     private static final long serialVersionUID = 2157912755568949550L;
@@ -54,7 +63,9 @@ public final class ResultServlet extends AbstractRedirectionServlet {
      * @param authorizationHandler Handler implementing the OAuth authorization.
      * @param thingRegistry openHAB thing registry.
      */
-    public ResultServlet(OAuthAuthorizationHandler authorizationHandler, ThingRegistry thingRegistry) {
+    @Activate
+    public ResultServlet(@Reference OAuthAuthorizationHandler authorizationHandler,
+            @Reference ThingRegistry thingRegistry) {
         this.authorizationHandler = authorizationHandler;
         this.thingRegistry = thingRegistry;
     }
@@ -70,19 +81,19 @@ public final class ResultServlet extends AbstractRedirectionServlet {
     protected String getRedirectionDestination(HttpServletRequest request) {
         String error = request.getParameter(ERROR_PARAMETER_NAME);
         if (error != null) {
-            logger.warn("Received error response: {}", error);
+            logger.debug("Received error response: {}", error);
             return "/onecta/failure?" + FailureServlet.OAUTH2_ERROR_PARAMETER_NAME + "="
                     + URLEncoder.encode(error, StandardCharsets.UTF_8);
         }
 
         String code = request.getParameter(CODE_PARAMETER_NAME);
         if (code == null) {
-            logger.warn("Code is null");
+            logger.debug("Code is null");
             return "/onecta/failure?" + FailureServlet.ILLEGAL_RESPONSE_PARAMETER_NAME + "=true";
         }
         String state = request.getParameter(STATE_PARAMETER_NAME);
         if (state == null) {
-            logger.warn("State is null");
+            logger.debug("State is null");
             return "/onecta/failure?" + FailureServlet.ILLEGAL_RESPONSE_PARAMETER_NAME + "=true";
         }
 
@@ -98,13 +109,13 @@ public final class ResultServlet extends AbstractRedirectionServlet {
                         .completeAuthorization(requestUrl.toString() + "?" + request.getQueryString());
                 connectBridge(new ThingUID(bridgeUid));
             } catch (OAuthException e) {
-                logger.warn("Failed to complete authorization.", e);
+                logger.debug("Failed to complete authorization.", e);
                 return "/onecta/failure?" + FailureServlet.FAILED_TO_COMPLETE_AUTHORIZATION_PARAMETER_NAME + "=true";
             }
 
             return "/onecta/success";
         } catch (NoOngoingAuthorizationException e) {
-            logger.warn("Failed to complete authorization: There is no ongoing authorization or it timed out");
+            logger.debug("Failed to complete authorization: There is no ongoing authorization or it timed out");
             return "/onecta/failure?" + FailureServlet.NO_ONGOING_AUTHORIZATION_PARAMETER_NAME + "=true";
         }
     }

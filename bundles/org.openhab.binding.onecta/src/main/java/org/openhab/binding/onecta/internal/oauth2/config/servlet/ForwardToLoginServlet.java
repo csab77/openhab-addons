@@ -23,9 +23,15 @@ import org.openhab.binding.onecta.internal.oauth2.config.OAuthAuthorizationHandl
 import org.openhab.binding.onecta.internal.oauth2.config.exception.NoOngoingAuthorizationException;
 import org.openhab.binding.onecta.internal.oauth2.config.exception.OngoingAuthorizationException;
 import org.openhab.core.thing.ThingRegistry;
+import org.osgi.service.component.annotations.Activate;
+import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletName;
+import org.osgi.service.servlet.whiteboard.propertytypes.HttpWhiteboardServletPattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jakarta.servlet.Servlet;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,6 +44,9 @@ import jakarta.servlet.http.HttpServletResponse;
  *
  * @author Björn Lange - Initial Contribution
  */
+@Component(service = Servlet.class, immediate = true)
+@HttpWhiteboardServletName(ServletUtil.ROOT_PATH + "/forwardToLogin")
+@HttpWhiteboardServletPattern(ServletUtil.ROOT_PATH + "/forwardToLogin")
 @NonNullByDefault
 public final class ForwardToLoginServlet extends AbstractRedirectionServlet {
     private static final long serialVersionUID = -9094642228439994183L;
@@ -58,7 +67,9 @@ public final class ForwardToLoginServlet extends AbstractRedirectionServlet {
      * @param authorizationHandler Handler implementing the OAuth authorization process.
      * @param thingRegistry openHAB thing registry.
      */
-    public ForwardToLoginServlet(OAuthAuthorizationHandler authorizationHandler, ThingRegistry thingRegistry) {
+    @Activate
+    public ForwardToLoginServlet(@Reference OAuthAuthorizationHandler authorizationHandler,
+            @Reference ThingRegistry thingRegistry) {
         this.authorizationHandler = authorizationHandler;
         this.thingRegistry = thingRegistry;
     }
@@ -88,13 +99,13 @@ public final class ForwardToLoginServlet extends AbstractRedirectionServlet {
         String requestUrl = request.getParameter(RETURN_URL_PARAMETER_NAME);
 
         if (clientId == null || clientId.isEmpty()) {
-            logger.warn("Request is missing client ID.");
+            logger.debug("Request is missing client ID.");
             return getErrorRedirectionUrl(PairAccountServlet.MISSING_CLIENT_ID_PARAMETER_NAME);
         }
         clientId = clientId.strip();
 
         if (clientSecret == null || clientSecret.isEmpty()) {
-            logger.warn("Request is missing client secret.");
+            logger.debug("Request is missing client secret.");
             return getErrorRedirectionUrl(PairAccountServlet.MISSING_CLIENT_SECRET_PARAMETER_NAME);
         }
         clientSecret = clientSecret.strip();
@@ -102,7 +113,7 @@ public final class ForwardToLoginServlet extends AbstractRedirectionServlet {
         String bridgeUid = request.getParameter(BRIDGE_UID_PARAMETER_NAME);
         if (ServletUtil.getAccountBridgeUids(thingRegistry).stream()
                 .noneMatch(uid -> uid.getAsString().equals(bridgeUid))) {
-            logger.warn("Request does not refer to an existing Onecta account bridge.");
+            logger.debug("Request does not refer to an existing Onecta account bridge.");
             return getErrorRedirectionUrl(PairAccountServlet.UNKNOWN_BRIDGE_PARAMETER_NAME);
         }
 
@@ -114,7 +125,7 @@ public final class ForwardToLoginServlet extends AbstractRedirectionServlet {
         try {
             authorizationHandler.beginAuthorization(clientId, clientSecret, bridgeUid);
         } catch (OngoingAuthorizationException e) {
-            logger.warn("Cannot begin new authorization process while another one is still running.");
+            logger.debug("Cannot begin new authorization process while another one is still running.");
             return getErrorRedirectUrlWithExpiryTime(e.getOngoingAuthorizationExpiryTimestamp());
         }
 

@@ -32,6 +32,8 @@ import jakarta.servlet.http.HttpServletRequest;
  */
 @NonNullByDefault
 public final class ServletUtil {
+    public static final String ROOT_PATH = "/onecta";
+
     private ServletUtil() {
         throw new UnsupportedOperationException();
     }
