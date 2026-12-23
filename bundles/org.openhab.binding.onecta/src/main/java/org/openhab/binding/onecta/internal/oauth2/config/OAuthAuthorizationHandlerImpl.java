@@ -100,11 +100,12 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
     }
 
     @Override
-    public synchronized void completeAuthorization(String redirectUrlWithParameters) {
+    public synchronized String completeAuthorization(String redirectUrlWithParameters) {
         abortTimer();
 
         final OAuthClientService oauthClientService = this.oauthClientService;
-        if (oauthClientService == null) {
+        final String handle = this.handle;
+        if (oauthClientService == null || handle == null) {
             throw new NoOngoingAuthorizationException("There is no ongoing authorization.");
         }
 
@@ -113,6 +114,7 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
 
             // Although this method is called "get" it actually fetches and stores the token response as a side effect.
             oauthClientService.getAccessTokenResponseByAuthorizationCode(authorizationCode, redirectUri);
+            return handle;
         } catch (IOException e) {
             throw new OAuthException("Network error while retrieving token response: " + e.getMessage(), e);
         } catch (OAuthResponseException e) {

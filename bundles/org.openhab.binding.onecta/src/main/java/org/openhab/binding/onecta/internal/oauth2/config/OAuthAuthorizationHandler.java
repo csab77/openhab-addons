@@ -52,10 +52,11 @@ public interface OAuthAuthorizationHandler {
      *
      * @param redirectUrlWithParameters The URL the remote service redirected the user to. This is the URL our servlet
      *            was called with.
+     * @return The service handle identifying the authorized account.
      * @throws NoOngoingAuthorizationException if there is no ongoing authorization.
      * @throws OAuthException if the authorization failed. In this case the ongoing authorization is cancelled.
      */
-    void completeAuthorization(String redirectUrlWithParameters);
+    String completeAuthorization(String redirectUrlWithParameters);
 
     /**
      * Gets the access token from persistent storage.

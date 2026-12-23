@@ -16,9 +16,13 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.openhab.binding.onecta.internal.handler.OnectaBridgeHandler;
 import org.openhab.binding.onecta.internal.oauth2.auth.OAuthException;
 import org.openhab.binding.onecta.internal.oauth2.config.OAuthAuthorizationHandler;
 import org.openhab.binding.onecta.internal.oauth2.config.exception.NoOngoingAuthorizationException;
+import org.openhab.core.thing.Thing;
+import org.openhab.core.thing.ThingRegistry;
+import org.openhab.core.thing.ThingUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,14 +46,24 @@ public final class ResultServlet extends AbstractRedirectionServlet {
     private final Logger logger = LoggerFactory.getLogger(ResultServlet.class);
 
     private final OAuthAuthorizationHandler authorizationHandler;
+    private final ThingRegistry thingRegistry;
 
     /**
      * Creates a new {@link ResultServlet}.
      *
      * @param authorizationHandler Handler implementing the OAuth authorization.
+     * @param thingRegistry openHAB thing registry.
      */
-    public ResultServlet(OAuthAuthorizationHandler authorizationHandler) {
+    public ResultServlet(OAuthAuthorizationHandler authorizationHandler, ThingRegistry thingRegistry) {
         this.authorizationHandler = authorizationHandler;
+        this.thingRegistry = thingRegistry;
+    }
+
+    private void connectBridge(ThingUID bridgeUid) {
+        Thing bridge = thingRegistry.get(bridgeUid);
+        if (bridge != null && bridge.getHandler() instanceof OnectaBridgeHandler bridgeHandler) {
+            bridgeHandler.onAccountPaired();
+        }
     }
 
     @Override
@@ -80,7 +94,9 @@ public final class ResultServlet extends AbstractRedirectionServlet {
             }
 
             try {
-                authorizationHandler.completeAuthorization(requestUrl.toString() + "?" + request.getQueryString());
+                String bridgeUid = authorizationHandler
+                        .completeAuthorization(requestUrl.toString() + "?" + request.getQueryString());
+                connectBridge(new ThingUID(bridgeUid));
             } catch (OAuthException e) {
                 logger.warn("Failed to complete authorization.", e);
                 return "/onecta/failure?" + FailureServlet.FAILED_TO_COMPLETE_AUTHORIZATION_PARAMETER_NAME + "=true";

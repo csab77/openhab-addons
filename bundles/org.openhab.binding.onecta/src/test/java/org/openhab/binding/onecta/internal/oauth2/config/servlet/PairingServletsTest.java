@@ -29,6 +29,8 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openhab.binding.onecta.internal.handler.OnectaBridgeHandler;
+import org.openhab.binding.onecta.internal.oauth2.auth.OAuthException;
 import org.openhab.binding.onecta.internal.oauth2.config.OAuthAuthorizationHandler;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingRegistry;
@@ -158,7 +160,39 @@ public class PairingServletsTest {
         when(request.getParameter(ResultServlet.ERROR_PARAMETER_NAME)).thenReturn("a&b=c\r\nd");
 
         assertEquals("/onecta/failure?oauth2Error=a%26b%3Dc%0D%0Ad",
-                new ResultServlet(authorizationHandler).getRedirectionDestination(request));
+                new ResultServlet(authorizationHandler, thingRegistry).getRedirectionDestination(request));
+    }
+
+    @Test
+    public void pairedBridgeConnectsRightAway() {
+        OnectaBridgeHandler bridgeHandler = mock(OnectaBridgeHandler.class);
+        Thing bridge = mock(Thing.class);
+        when(bridge.getHandler()).thenReturn(bridgeHandler);
+        when(thingRegistry.get(new ThingUID("onecta:account:b"))).thenReturn(bridge);
+        requestResultWithCode();
+        when(authorizationHandler.completeAuthorization(anyString())).thenReturn("onecta:account:b");
+
+        String destination = new ResultServlet(authorizationHandler, thingRegistry).getRedirectionDestination(request);
+
+        assertEquals("/onecta/success", destination);
+        verify(bridgeHandler).onAccountPaired();
+    }
+
+    @Test
+    public void failedPairingDoesNotConnectABridge() {
+        requestResultWithCode();
+        when(authorizationHandler.completeAuthorization(anyString())).thenThrow(new OAuthException("rejected"));
+
+        String destination = new ResultServlet(authorizationHandler, thingRegistry).getRedirectionDestination(request);
+
+        assertEquals("/onecta/failure?failedToCompleteAuthorization=true", destination);
+        verify(thingRegistry, never()).get(any());
+    }
+
+    private void requestResultWithCode() {
+        lenient().when(request.getParameter(ResultServlet.CODE_PARAMETER_NAME)).thenReturn("code");
+        lenient().when(request.getParameter(ResultServlet.STATE_PARAMETER_NAME)).thenReturn("state");
+        lenient().when(request.getParameter(ResultServlet.ERROR_PARAMETER_NAME)).thenReturn(null);
     }
 
     private String renderPairingPage() throws Exception {
