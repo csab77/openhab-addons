@@ -34,6 +34,10 @@ public class DaikinRateLimitException extends DaikinCommunicationException {
         this.retryAfter = retryAfter;
     }
 
+    public Duration getRetryAfter() {
+        return retryAfter;
+    }
+
     /**
      * @return the waiting time in minutes, rounded up
      */

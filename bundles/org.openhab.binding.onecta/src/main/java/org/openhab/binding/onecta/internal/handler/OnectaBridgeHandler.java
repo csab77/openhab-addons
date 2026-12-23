@@ -15,11 +15,13 @@ package org.openhab.binding.onecta.internal.handler;
 import static org.openhab.binding.onecta.internal.config.OnectaAccountConfiguration.MIN_REFRESH_INTERVAL;
 import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.DISCOVERABLE_THING_TYPES;
 
+import java.time.Duration;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -59,9 +61,13 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
     private @Nullable ScheduledFuture<?> pollingJob;
     // incremented when the polling is stopped, so that a poll that is still running does not publish its result
     private volatile int pollingGeneration;
+    // whether the current poll follows one that exceeded the rate limit
+    private volatile boolean isRetryAfterRateLimit;
 
     private final OnectaConnectionClient onectaConnectionClient;
     private volatile @Nullable Runnable unitsListener;
+    // replaced by tests
+    ScheduledExecutorService pollingScheduler = scheduler;
 
     public OnectaBridgeHandler(Bridge bridge, OnectaConnectionClient onectaConnectionClient) {
         super(bridge);
@@ -97,7 +103,7 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
         }
         updateStatus(ThingStatus.UNKNOWN);
 
-        startPolling();
+        startPolling(Duration.ZERO);
     }
 
     @Override
@@ -114,14 +120,29 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
         onectaConnectionClient.resetRateLimit();
         if (pollingJob != null) {
             stopPolling();
-            startPolling();
+            startPolling(Duration.ZERO);
         }
     }
 
-    private synchronized void startPolling() {
+    private synchronized void startPolling(Duration initialDelay) {
         int generation = pollingGeneration;
-        pollingJob = scheduler.scheduleWithFixedDelay(() -> pollDevices(generation), 0,
+        pollingJob = pollingScheduler.scheduleWithFixedDelay(() -> pollDevices(generation), initialDelay.toSeconds(),
                 getConfigAs(OnectaAccountConfiguration.class).refreshInterval, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Polls right after a waiting time that is shorter than the refresh interval, e.g. if the limit per minute is
+     * exceeded. Rejected requests count as well, therefore there is only one such attempt until the next success.
+     */
+    private synchronized void retryAfterRateLimit(int generation, Duration waitingTime) {
+        // one second more, because the seconds are rounded down
+        Duration delay = waitingTime.plusSeconds(1);
+        if (generation == pollingGeneration && pollingJob != null && !isRetryAfterRateLimit
+                && delay.toSeconds() < getConfigAs(OnectaAccountConfiguration.class).refreshInterval) {
+            isRetryAfterRateLimit = true;
+            stopPolling();
+            startPolling(delay);
+        }
     }
 
     private synchronized void stopPolling() {
@@ -148,12 +169,13 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
             onectaConnectionClient.refreshUnitsData();
         } catch (DaikinCommunicationForbiddenException e) {
             logger.debug("The Onecta account is not authorized", e);
-            setOffline(generation, ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.account-not-authorized");
+            setOffline(generation, ThingStatusDetail.AUTHORIZATION_PENDING, "@text/offline.account-not-authorized");
             return;
         } catch (DaikinRateLimitException e) {
             logger.debug("The Onecta units were not refreshed: {}", e.getMessage());
             setOffline(generation, ThingStatusDetail.COMMUNICATION_ERROR,
                     "@text/offline.rate-limit-exceeded [\"" + e.getRetryAfterMinutes() + "\"]");
+            retryAfterRateLimit(generation, e.getRetryAfter());
             return;
         } catch (DaikinCommunicationException e) {
             logger.debug("Failed to refresh the Onecta units", e);
@@ -169,6 +191,7 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
         if (generation != pollingGeneration) {
             return;
         }
+        isRetryAfterRateLimit = false;
         updateStatus(ThingStatus.ONLINE);
         updateUnitProperties();
 

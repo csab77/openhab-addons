@@ -31,6 +31,8 @@ import org.openhab.core.auth.client.oauth2.OAuthClientService;
 import org.openhab.core.auth.client.oauth2.OAuthFactory;
 import org.openhab.core.auth.client.oauth2.OAuthResponseException;
 import org.openhab.core.common.ThreadPoolManager;
+import org.openhab.core.thing.ThingRegistry;
+import org.openhab.core.thing.ThingUID;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Deactivate;
@@ -65,6 +67,7 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
 
     private final OAuthFactory oauthFactory;
     private final OAuthTokenRefresher tokenRefresher;
+    private final ThingRegistry thingRegistry;
     private final ScheduledExecutorService scheduler;
     private final Map<String, Authorization> authorizationsByState = new ConcurrentHashMap<>();
 
@@ -73,18 +76,20 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
      *
      * @param oauthFactory Factory for accessing the {@link OAuthClientService}.
      * @param tokenRefresher Stores the tokens of the accounts.
+     * @param thingRegistry openHAB thing registry.
      */
     @Activate
     public OAuthAuthorizationHandlerImpl(@Reference OAuthFactory oauthFactory,
-            @Reference OAuthTokenRefresher tokenRefresher) {
-        this(oauthFactory, tokenRefresher,
+            @Reference OAuthTokenRefresher tokenRefresher, @Reference ThingRegistry thingRegistry) {
+        this(oauthFactory, tokenRefresher, thingRegistry,
                 ThreadPoolManager.getScheduledPool(ThreadPoolManager.THREAD_POOL_NAME_COMMON));
     }
 
     OAuthAuthorizationHandlerImpl(OAuthFactory oauthFactory, OAuthTokenRefresher tokenRefresher,
-            ScheduledExecutorService scheduler) {
+            ThingRegistry thingRegistry, ScheduledExecutorService scheduler) {
         this.oauthFactory = oauthFactory;
         this.tokenRefresher = tokenRefresher;
+        this.thingRegistry = thingRegistry;
         this.scheduler = scheduler;
     }
 
@@ -118,6 +123,11 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
         Authorization authorization = authorizationsByState.get(state);
         if (authorization == null) {
             throw new NoOngoingAuthorizationException("There is no ongoing authorization.");
+        }
+        if (thingRegistry.get(new ThingUID(authorization.handle())) == null) {
+            // nobody would delete the tokens
+            cancelAuthorization(state);
+            throw new NoOngoingAuthorizationException("The account was removed during the authorization.");
         }
 
         try {

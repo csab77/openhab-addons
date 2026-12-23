@@ -137,7 +137,7 @@ public final class AccountOverviewServlet extends AbstractShowPageServlet {
     private String renderSslWarning(HttpServletRequest request, String skeleton) {
         if (!request.isSecure()) {
             return skeleton.replace(NO_SSL_WARNING_PLACEHOLDER, "<div class=\"alert\" role=\"alert\">\n"
-                    + "                    Warning: We strongly advice to proceed only with SSL enabled for a secure data exchange.\n"
+                    + "                    Warning: We strongly advise to proceed only with SSL enabled for a secure data exchange.\n"
                     + "                    See <a href=\"https://www.openhab.org/docs/installation/security.html\">Securing access to openHAB</a> for details.\n"
                     + "                </div>");
         } else {

@@ -33,6 +33,9 @@ import org.openhab.binding.onecta.internal.oauth2.config.exception.NoOngoingAuth
 import org.openhab.core.auth.client.oauth2.AccessTokenResponse;
 import org.openhab.core.auth.client.oauth2.OAuthClientService;
 import org.openhab.core.auth.client.oauth2.OAuthFactory;
+import org.openhab.core.thing.Thing;
+import org.openhab.core.thing.ThingRegistry;
+import org.openhab.core.thing.ThingUID;
 
 /**
  * Tests for {@link OAuthAuthorizationHandlerImpl}.
@@ -51,6 +54,7 @@ public class OAuthAuthorizationHandlerImplTest {
     private @Mock @NonNullByDefault({}) OAuthClientService accountService;
     private @Mock @NonNullByDefault({}) OAuthClientService temporaryService;
     private @Mock @NonNullByDefault({}) ScheduledExecutorService scheduler;
+    private @Mock @NonNullByDefault({}) ThingRegistry thingRegistry;
 
     private @NonNullByDefault({}) OAuthAuthorizationHandlerImpl authorizationHandler;
 
@@ -61,8 +65,9 @@ public class OAuthAuthorizationHandlerImplTest {
         lenient().when(temporaryService.getAuthorizationUrl(eq(REDIRECT_URI), any(), any())).thenReturn(LOGIN_URL);
         lenient().when(scheduler.schedule(any(Runnable.class), anyLong(), any()))
                 .thenAnswer(invocation -> mock(ScheduledFuture.class));
+        lenient().when(thingRegistry.get(new ThingUID(HANDLE))).thenReturn(mock(Thing.class));
         authorizationHandler = new OAuthAuthorizationHandlerImpl(oauthFactory,
-                new OpenHabOAuthTokenRefresher(oauthFactory), scheduler);
+                new OpenHabOAuthTokenRefresher(oauthFactory), thingRegistry, scheduler);
     }
 
     @Test
@@ -99,6 +104,18 @@ public class OAuthAuthorizationHandlerImplTest {
 
         assertThrows(NoOngoingAuthorizationException.class,
                 () -> authorizationHandler.completeAuthorization("code", state));
+        verifyAccountIsUntouched();
+        verifyTemporaryDataIsDeleted();
+    }
+
+    @Test
+    public void removedAccountDoesNotGetTokens() throws Exception {
+        String state = begin();
+        when(thingRegistry.get(new ThingUID(HANDLE))).thenReturn(null);
+
+        assertThrows(NoOngoingAuthorizationException.class,
+                () -> authorizationHandler.completeAuthorization("code", state));
+
         verifyAccountIsUntouched();
         verifyTemporaryDataIsDeleted();
     }
