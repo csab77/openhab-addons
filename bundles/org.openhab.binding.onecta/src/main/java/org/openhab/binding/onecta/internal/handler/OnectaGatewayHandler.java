@@ -14,6 +14,8 @@ package org.openhab.binding.onecta.internal.handler;
 
 import static org.openhab.binding.onecta.internal.constants.OnectaGatewayConstants.*;
 
+import java.util.function.BiConsumer;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.onecta.internal.api.Enums;
 import org.openhab.binding.onecta.internal.service.DataTransportService;
@@ -23,6 +25,7 @@ import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.types.Command;
+import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.State;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +51,9 @@ public class OnectaGatewayHandler extends AbstractOnectaHandler {
 
     @Override
     public void handleCommand(ChannelUID channelUID, Command command) {
+        if (command instanceof RefreshType) {
+            refreshChannel(channelUID);
+        }
     }
 
     @Override
@@ -69,25 +75,32 @@ public class OnectaGatewayHandler extends AbstractOnectaHandler {
                     dataTransService.getUnitName());
             updateStatus(ThingStatus.ONLINE);
             getThing().setProperty(PROPERTY_GW_NAME, dataTransService.getUnitName());
-
-            updateState(CHANNEL_GW_DAYLIGHTSAVINGENABLED, getDaylightSavingTimeEnabled());
-            updateState(CHANNEL_GW_FIRMWAREVERSION, getFirmwareVerion());
-            updateState(CHANNEL_GW_IS_FIRMWAREUPDATE_SUPPORTED, getIsFirmwareUpdateSupported());
-            updateState(CHANNEL_GW_IS_IN_ERROR_STATE, getIsInErrorState());
-            updateState(CHANNEL_GW_LED_ENABLED, getIsLedEnabled());
-            updateState(CHANNEL_GW_REGION_CODE, getRegionCode());
-            updateState(CHANNEL_GW_SERIAL_NUMBER, getSerialNumber());
-            updateState(CHANNEL_GW_SSID, getSsid());
-            updateState(CHANNEL_GW_TIME_ZONE, getTimeZone());
-            updateState(CHANNEL_GW_WIFICONNENTION_SSID, getWifiConnectionSsid());
-            updateState(CHANNEL_GW_WIFICONNENTION_STRENGTH, getWifiConnectionStrength());
-            updateState(CHANNEL_GW_IP_ADDRESS, getIpAddress());
-            updateState(CHANNEL_GW_MODEL_INFO, getModelInfo());
-            updateState(CHANNEL_GW_MAC_ADDRESS, getMacAddress());
-
+            readStates(this::updateState);
         } else {
             updateStatus(ThingStatus.UNKNOWN, ThingStatusDetail.CONFIGURATION_ERROR, "@text/unknown.unitid-not-exists");
         }
+    }
+
+    @Override
+    protected void readStates(BiConsumer<String, State> consumer) {
+        if (!dataTransService.isAvailable()) {
+            return;
+        }
+
+        consumer.accept(CHANNEL_GW_DAYLIGHTSAVINGENABLED, getDaylightSavingTimeEnabled());
+        consumer.accept(CHANNEL_GW_FIRMWAREVERSION, getFirmwareVerion());
+        consumer.accept(CHANNEL_GW_IS_FIRMWAREUPDATE_SUPPORTED, getIsFirmwareUpdateSupported());
+        consumer.accept(CHANNEL_GW_IS_IN_ERROR_STATE, getIsInErrorState());
+        consumer.accept(CHANNEL_GW_LED_ENABLED, getIsLedEnabled());
+        consumer.accept(CHANNEL_GW_REGION_CODE, getRegionCode());
+        consumer.accept(CHANNEL_GW_SERIAL_NUMBER, getSerialNumber());
+        consumer.accept(CHANNEL_GW_SSID, getSsid());
+        consumer.accept(CHANNEL_GW_TIME_ZONE, getTimeZone());
+        consumer.accept(CHANNEL_GW_WIFICONNENTION_SSID, getWifiConnectionSsid());
+        consumer.accept(CHANNEL_GW_WIFICONNENTION_STRENGTH, getWifiConnectionStrength());
+        consumer.accept(CHANNEL_GW_IP_ADDRESS, getIpAddress());
+        consumer.accept(CHANNEL_GW_MODEL_INFO, getModelInfo());
+        consumer.accept(CHANNEL_GW_MAC_ADDRESS, getMacAddress());
     }
 
     private State getDaylightSavingTimeEnabled() {

@@ -13,7 +13,6 @@
 package org.openhab.binding.onecta.internal.handler;
 
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.THING_TYPE_BRIDGE;
 import static org.openhab.binding.onecta.internal.constants.OnectaGatewayConstants.*;
@@ -41,6 +40,7 @@ import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingUID;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
+import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.UnDefType;
 
 import com.google.gson.Gson;
@@ -209,5 +209,26 @@ public class OnectaGatewayHandlerTest {
                 UnDefType.UNDEF);
         verify(callbackMock, times(1))
                 .stateUpdated(new ChannelUID(thingMock.getUID(), CHANNEL_GW_WIFICONNENTION_STRENGTH), UnDefType.UNDEF);
+    }
+
+    @Test
+    public void refreshCommandUpdatesOnlyTheRequestedChannel() {
+        ChannelUID channelUID = new ChannelUID(thingMock.getUID(), CHANNEL_GW_REGION_CODE);
+        when(dataTransServiceMock.isAvailable()).thenReturn(true);
+        when(dataTransServiceMock.getRegionCode()).thenReturn("eu");
+
+        handler.handleCommand(channelUID, RefreshType.REFRESH);
+
+        verify(callbackMock).stateUpdated(channelUID, new StringType("eu"));
+        verify(callbackMock, times(1)).stateUpdated(any(), any());
+        verify(callbackMock, never()).statusUpdated(any(), any());
+    }
+
+    @Test
+    public void refreshCommandWithoutDataChangesNothing() {
+        handler.handleCommand(new ChannelUID(thingMock.getUID(), CHANNEL_GW_REGION_CODE), RefreshType.REFRESH);
+
+        verify(callbackMock, never()).stateUpdated(any(), any());
+        verify(callbackMock, never()).statusUpdated(any(), any());
     }
 }

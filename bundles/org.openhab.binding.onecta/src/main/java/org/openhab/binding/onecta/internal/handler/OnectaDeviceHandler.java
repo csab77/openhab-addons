@@ -14,12 +14,9 @@ package org.openhab.binding.onecta.internal.handler;
 
 import static org.openhab.binding.onecta.internal.constants.OnectaClimateControlConstants.*;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.Optional;
+import java.util.function.BiConsumer;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
-import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.onecta.internal.api.Enums;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
 import org.openhab.binding.onecta.internal.service.ChannelsRefreshDelay;
@@ -31,8 +28,8 @@ import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.types.Command;
+import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.State;
-import org.openhab.core.types.UnDefType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,7 +45,7 @@ public class OnectaDeviceHandler extends AbstractOnectaHandler {
     private final Logger logger = LoggerFactory.getLogger(OnectaDeviceHandler.class);
 
     private final DataTransportService dataTransService;
-    private @Nullable ChannelsRefreshDelay channelsRefreshDelay;
+    private volatile ChannelsRefreshDelay channelsRefreshDelay = new ChannelsRefreshDelay(0);
 
     public OnectaDeviceHandler(Thing thing) {
         super(thing);
@@ -58,6 +55,10 @@ public class OnectaDeviceHandler extends AbstractOnectaHandler {
 
     @Override
     public void handleCommand(ChannelUID channelUID, Command command) {
+        if (command instanceof RefreshType) {
+            refreshChannel(channelUID);
+            return;
+        }
 
         try {
             channelsRefreshDelay.add(channelUID.getId());
@@ -158,126 +159,96 @@ public class OnectaDeviceHandler extends AbstractOnectaHandler {
 
             updateStatus(ThingStatus.ONLINE);
             getThing().setProperty(PROPERTY_AC_NAME, dataTransService.getUnitName());
-
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_POWER)) {
-                updateState(CHANNEL_AC_POWER, getPowerOnOff());
-            }
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_POWERFULMODE)) {
-                updateState(CHANNEL_AC_POWERFULMODE, getPowerfulMode());
-            }
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_OPERATIONMODE)) {
-                updateState(CHANNEL_AC_OPERATIONMODE, getCurrentOperationMode());
-            }
-
-            // Set Temp
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_TEMP)) {
-                updateState(CHANNEL_AC_TEMP, getCurrentTemperatureSet());
-            }
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_TEMPMIN)) {
-                updateState(CHANNEL_AC_TEMPMIN, getCurrentTemperatureSetMin());
-            }
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_TEMPMAX)) {
-                updateState(CHANNEL_AC_TEMPMAX, getCurrentTemperatureSetMax());
-            }
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_TEMPSTEP)) {
-                updateState(CHANNEL_AC_TEMPSTEP, getCurrentTemperatureSetStep());
-            }
-
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_SETPOINT_LEAVINGWATER_OFFSET)) {
-                updateState(CHANNEL_AC_SETPOINT_LEAVINGWATER_OFFSET, getSetpointLeavingWaterOffset());
-            }
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_SETPOINT_LEAVINGWATER_TEMP)) {
-                updateState(CHANNEL_AC_SETPOINT_LEAVINGWATER_TEMP, getSetpointLeavingWaterTemperature());
-            }
-
-            // Fan
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANMOVEMENT)) {
-                updateState(CHANNEL_AC_FANMOVEMENT, getCurrentFanDirection());
-            }
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANSPEED)) {
-                updateState(CHANNEL_AC_FANSPEED, getCurrentFanspeed());
-            }
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_ECONOMODE)) {
-                updateState(CHANNEL_AC_ECONOMODE, getEconoMode());
-            }
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_STREAMER)) {
-                updateState(CHANNEL_AC_STREAMER, getStreamerMode());
-            }
-
-            updateState(CHANNEL_INDOOR_TEMP, getIndoorTemperature());
-            updateState(CHANNEL_OUTDOOR_TEMP, getOutdoorTemperature());
-            updateState(CHANNEL_LEAVINGWATER_TEMP, getLeavingWaterTemperature());
-            updateState(CHANNEL_INDOOR_HUMIDITY, getIndoorHumidity());
-            updateState(CHANNEL_AC_TIMESTAMP, getTimeStamp());
-
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANMOVEMENT_HOR)) {
-                updateState(CHANNEL_AC_FANMOVEMENT_HOR, getCurrentFanDirectionHor());
-            }
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANMOVEMENT_VER)) {
-                updateState(CHANNEL_AC_FANMOVEMENT_VER, getCurrentFanDirectionVer());
-            }
-
-            if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_HOLIDAYMODE)) {
-                updateState(CHANNEL_AC_HOLIDAYMODE, getHolidayMode());
-            }
-            // Energy consumption Cooling Day
-            if (dataTransService.getConsumptionCoolingDay() != null) {
-                for (int i = 0; i < dataTransService.getConsumptionCoolingDay().length; i++) {
-                    updateState(String.format(CHANNEL_AC_ENERGY_COOLING_DAY, i),
-                            dataTransService.getConsumptionCoolingDay()[i] == null ? UnDefType.UNDEF
-                                    : new DecimalType(dataTransService.getConsumptionCoolingDay()[i]));
-                }
-            }
-            // Energy consumption Cooling Week
-            if (dataTransService.getConsumptionCoolingWeek() != null) {
-                for (int i = 0; i < dataTransService.getConsumptionCoolingWeek().length; i++) {
-                    updateState(String.format(CHANNEL_AC_ENERGY_COOLING_WEEK, i),
-                            dataTransService.getConsumptionCoolingWeek()[i] == null ? UnDefType.UNDEF
-                                    : new DecimalType(dataTransService.getConsumptionCoolingWeek()[i]));
-                }
-            }
-            // Energy consumption Cooling Month
-            if (dataTransService.getConsumptionCoolingMonth() != null) {
-                for (int i = 0; i < dataTransService.getConsumptionCoolingMonth().length; i++) {
-                    updateState(String.format(CHANNEL_AC_ENERGY_COOLING_MONTH, i),
-                            dataTransService.getConsumptionCoolingMonth()[i] == null ? UnDefType.UNDEF
-                                    : new DecimalType(dataTransService.getConsumptionCoolingMonth()[i]));
-                }
-            }
-
-            // Energy consumption Heating Day
-            if (dataTransService.getConsumptionHeatingDay() != null) {
-                for (int i = 0; i < dataTransService.getConsumptionHeatingDay().length; i++) {
-                    updateState(String.format(CHANNEL_AC_ENERGY_HEATING_DAY, i),
-                            dataTransService.getConsumptionHeatingDay()[i] == null ? UnDefType.UNDEF
-                                    : new DecimalType(dataTransService.getConsumptionHeatingDay()[i]));
-                }
-            }
-            // Energy consumption Heating Week
-            if (dataTransService.getConsumptionHeatingWeek() != null) {
-                for (int i = 0; i < dataTransService.getConsumptionHeatingWeek().length; i++) {
-                    updateState(String.format(CHANNEL_AC_ENERGY_HEATING_WEEK, i),
-                            dataTransService.getConsumptionHeatingWeek()[i] == null ? UnDefType.UNDEF
-                                    : new DecimalType(dataTransService.getConsumptionHeatingWeek()[i]));
-                }
-            }
-            // Energy consumption Heating Month
-            if (dataTransService.getConsumptionHeatingMonth() != null) {
-                for (int i = 0; i < dataTransService.getConsumptionHeatingMonth().length; i++) {
-                    updateState(String.format(CHANNEL_AC_ENERGY_HEATING_MONTH, i),
-                            dataTransService.getConsumptionHeatingMonth()[i] == null ? UnDefType.UNDEF
-                                    : new DecimalType(dataTransService.getConsumptionHeatingMonth()[i]));
-                }
-            }
-            // calculate current day and year energy consumption
-            updateState(CHANNEL_AC_ENERGY_HEATING_CURRENT_DAY, getEnergyHeatingCurrentDay());
-            updateState(CHANNEL_AC_ENERGY_HEATING_CURRENT_YEAR, getEnergyHeatingCurrentYear());
-            updateState(CHANNEL_AC_ENERGY_COOLING_CURRENT_DAY, getEnergyCoolingCurrentDay());
-            updateState(CHANNEL_AC_ENERGY_COOLING_CURRENT_YEAR, getEnergyCoolingCurrentYear());
-
+            readStates(this::updateState);
         } else {
             updateStatus(ThingStatus.UNKNOWN, ThingStatusDetail.CONFIGURATION_ERROR, "@text/unknown.unitid-not-exists");
         }
+    }
+
+    @Override
+    protected void readStates(BiConsumer<String, State> consumer) {
+        if (!dataTransService.isAvailable()) {
+            return;
+        }
+
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_POWER)) {
+            consumer.accept(CHANNEL_AC_POWER, getPowerOnOff());
+        }
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_POWERFULMODE)) {
+            consumer.accept(CHANNEL_AC_POWERFULMODE, getPowerfulMode());
+        }
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_OPERATIONMODE)) {
+            consumer.accept(CHANNEL_AC_OPERATIONMODE, getCurrentOperationMode());
+        }
+
+        // Set Temp
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_TEMP)) {
+            consumer.accept(CHANNEL_AC_TEMP, getCurrentTemperatureSet());
+        }
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_TEMPMIN)) {
+            consumer.accept(CHANNEL_AC_TEMPMIN, getCurrentTemperatureSetMin());
+        }
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_TEMPMAX)) {
+            consumer.accept(CHANNEL_AC_TEMPMAX, getCurrentTemperatureSetMax());
+        }
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_TEMPSTEP)) {
+            consumer.accept(CHANNEL_AC_TEMPSTEP, getCurrentTemperatureSetStep());
+        }
+
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_SETPOINT_LEAVINGWATER_OFFSET)) {
+            consumer.accept(CHANNEL_AC_SETPOINT_LEAVINGWATER_OFFSET, getSetpointLeavingWaterOffset());
+        }
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_SETPOINT_LEAVINGWATER_TEMP)) {
+            consumer.accept(CHANNEL_AC_SETPOINT_LEAVINGWATER_TEMP, getSetpointLeavingWaterTemperature());
+        }
+
+        // Fan
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANMOVEMENT)) {
+            consumer.accept(CHANNEL_AC_FANMOVEMENT, getCurrentFanDirection());
+        }
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANSPEED)) {
+            consumer.accept(CHANNEL_AC_FANSPEED, getCurrentFanspeed());
+        }
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_ECONOMODE)) {
+            consumer.accept(CHANNEL_AC_ECONOMODE, getEconoMode());
+        }
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_STREAMER)) {
+            consumer.accept(CHANNEL_AC_STREAMER, getStreamerMode());
+        }
+
+        consumer.accept(CHANNEL_INDOOR_TEMP, getIndoorTemperature());
+        consumer.accept(CHANNEL_OUTDOOR_TEMP, getOutdoorTemperature());
+        consumer.accept(CHANNEL_LEAVINGWATER_TEMP, getLeavingWaterTemperature());
+        consumer.accept(CHANNEL_INDOOR_HUMIDITY, getIndoorHumidity());
+        consumer.accept(CHANNEL_AC_TIMESTAMP, getTimeStamp());
+
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANMOVEMENT_HOR)) {
+            consumer.accept(CHANNEL_AC_FANMOVEMENT_HOR, getCurrentFanDirectionHor());
+        }
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_FANMOVEMENT_VER)) {
+            consumer.accept(CHANNEL_AC_FANMOVEMENT_VER, getCurrentFanDirectionVer());
+        }
+
+        if (channelsRefreshDelay.isDelayPassed(CHANNEL_AC_HOLIDAYMODE)) {
+            consumer.accept(CHANNEL_AC_HOLIDAYMODE, getHolidayMode());
+        }
+        readConsumption(consumer, CHANNEL_AC_ENERGY_COOLING_DAY, dataTransService.getConsumptionCoolingDay());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_COOLING_WEEK, dataTransService.getConsumptionCoolingWeek());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_COOLING_MONTH, dataTransService.getConsumptionCoolingMonth());
+
+        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_DAY, dataTransService.getConsumptionHeatingDay());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_WEEK, dataTransService.getConsumptionHeatingWeek());
+        readConsumption(consumer, CHANNEL_AC_ENERGY_HEATING_MONTH, dataTransService.getConsumptionHeatingMonth());
+
+        // calculate current day and year energy consumption
+        consumer.accept(CHANNEL_AC_ENERGY_HEATING_CURRENT_DAY,
+                getCurrentDayConsumption(dataTransService.getConsumptionHeatingWeek()));
+        consumer.accept(CHANNEL_AC_ENERGY_HEATING_CURRENT_YEAR,
+                getCurrentYearConsumption(dataTransService.getConsumptionHeatingMonth()));
+        consumer.accept(CHANNEL_AC_ENERGY_COOLING_CURRENT_DAY,
+                getCurrentDayConsumption(dataTransService.getConsumptionCoolingWeek()));
+        consumer.accept(CHANNEL_AC_ENERGY_COOLING_CURRENT_YEAR,
+                getCurrentYearConsumption(dataTransService.getConsumptionCoolingMonth()));
     }
 
     private State getPowerOnOff() {
@@ -362,71 +333,5 @@ public class OnectaDeviceHandler extends AbstractOnectaHandler {
 
     private State getHolidayMode() {
         return TypeHandler.onOffType(dataTransService.getHolidayMode());
-    }
-
-    private int getCurrentDayOfWeek() {
-        LocalDate today = LocalDate.now();
-        return today.getDayOfWeek().getValue() - 1;
-    }
-
-    private State getEnergyHeatingCurrentDay() {
-        State state = Optional.ofNullable(dataTransService.getConsumptionHeatingWeek())
-                .filter(consumptionArray -> consumptionArray.length > 7 + getCurrentDayOfWeek()) //
-                .map(consumptionArray -> consumptionArray[7 + getCurrentDayOfWeek()]) //
-                .map(TypeHandler::decimalType) //
-                .orElse(UnDefType.UNDEF); //
-        if (state == null) {
-            state = UnDefType.UNDEF;
-        }
-        return state;
-    }
-
-    private State getEnergyCoolingCurrentDay() {
-        State state = Optional.ofNullable(dataTransService.getConsumptionCoolingWeek())
-                .filter(consumptionArray -> consumptionArray.length > 7 + getCurrentDayOfWeek()) //
-                .map(consumptionArray -> consumptionArray[7 + getCurrentDayOfWeek()]) //
-                .map(TypeHandler::decimalType) //
-                .orElse(UnDefType.UNDEF); //
-        if (state == null) {
-            state = UnDefType.UNDEF;
-        }
-        return state;
-    }
-
-    private Boolean isFirst2HourOfYear() {
-        LocalDateTime localDateTime = LocalDateTime.now();
-        return localDateTime.getDayOfYear() == 1 && (localDateTime.getHour() == 0 || localDateTime.getHour() == 1);
-    }
-
-    private State getEnergyCoolingCurrentYear() {
-        double total = 0;
-        try {
-            if (!isFirst2HourOfYear()) {
-                for (int i = 12; i <= 23; i++) {
-                    if (dataTransService.getConsumptionCoolingMonth()[i] != null) {
-                        total += dataTransService.getConsumptionCoolingMonth()[i];
-                    }
-                }
-            }
-            return new DecimalType(Math.round(total * 10) / 10D);
-        } catch (NullPointerException | IndexOutOfBoundsException e) {
-            return UnDefType.UNDEF;
-        }
-    }
-
-    private State getEnergyHeatingCurrentYear() {
-        double total = 0;
-        try {
-            if (!isFirst2HourOfYear()) {
-                for (int i = 12; i <= 23; i++) {
-                    if (dataTransService.getConsumptionHeatingMonth()[i] != null) {
-                        total += dataTransService.getConsumptionHeatingMonth()[i];
-                    }
-                }
-            }
-            return TypeHandler.decimalType(Math.round(total * 10) / 10D);
-        } catch (NullPointerException | IndexOutOfBoundsException e) {
-            return UnDefType.UNDEF;
-        }
     }
 }

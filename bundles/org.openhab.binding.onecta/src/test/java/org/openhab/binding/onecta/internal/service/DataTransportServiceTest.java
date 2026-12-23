@@ -337,4 +337,52 @@ public class DataTransportServiceTest {
 
         assertFalse(dataTransportService.isAvailable());
     }
+
+    @Test
+    public void commandsNeedTheDataOfTheUnit() {
+        dataTransportService = new DataTransportService("unit", Enums.ManagementPoint.CLIMATECONTROL,
+                () -> onectaConnectionClientMock);
+
+        assertThrows(IllegalStateException.class, () -> dataTransportService.setPowerOnOff(Enums.OnOff.ON));
+        verifyNoInteractions(onectaConnectionClientMock);
+    }
+
+    @Test
+    public void setpointCommandNeedsAnOperationMode() {
+        useUnit("""
+                {"managementPoints":[{"managementPointType":"climateControl","embeddedId":"climateControl"}]}""",
+                Enums.ManagementPoint.CLIMATECONTROL);
+
+        assertThrows(IllegalStateException.class, () -> dataTransportService.setCurrentTemperatureSet(20f));
+        verify(onectaConnectionClientMock, only()).getUnit("unit");
+    }
+
+    @Test
+    public void waterTankWithoutModesTest() {
+        useUnit("""
+                {"managementPoints":[{"managementPointType":"domesticHotWaterTank"}]}""",
+                Enums.ManagementPoint.WATERTANK);
+
+        assertNull(dataTransportService.getSetpointMode());
+        assertNull(dataTransportService.getHeatupMode());
+        assertNull(dataTransportService.getTimeStamp());
+    }
+
+    @Test
+    public void fixedFanSpeedWithoutLevelIsNotAvailable() {
+        useUnit("""
+                {"managementPoints":[{"managementPointType":"climateControl",
+                  "operationMode":{"value":"heating"},
+                  "fanControl":{"value":{"operationModes":{"heating":{"fanSpeed":{"currentMode":{"value":"fixed"}}}}}}
+                }]}""", Enums.ManagementPoint.CLIMATECONTROL);
+
+        assertEquals(Enums.FanSpeed.NOTAVAILABLE, dataTransportService.getCurrentFanspeed());
+    }
+
+    private void useUnit(String json, Enums.ManagementPoint managementPoint) {
+        when(onectaConnectionClientMock.getUnit("unit"))
+                .thenReturn(Objects.requireNonNull(new Gson().fromJson(json, Unit.class)));
+        dataTransportService = new DataTransportService("unit", managementPoint, () -> onectaConnectionClientMock);
+        dataTransportService.refreshUnit();
+    }
 }

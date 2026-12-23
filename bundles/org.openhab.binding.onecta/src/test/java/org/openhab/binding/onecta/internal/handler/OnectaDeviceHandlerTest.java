@@ -13,7 +13,6 @@
 package org.openhab.binding.onecta.internal.handler;
 
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.openhab.binding.onecta.internal.constants.OnectaClimateControlConstants.*;
 import static org.openhab.binding.onecta.internal.constants.OnectaWaterTankConstants.*;
@@ -40,6 +39,7 @@ import org.openhab.core.config.core.Configuration;
 import org.openhab.core.library.types.*;
 import org.openhab.core.thing.*;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
+import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.UnDefType;
 
 import com.google.gson.Gson;
@@ -332,12 +332,12 @@ public class OnectaDeviceHandlerTest {
         when(dataTransServiceMock.getSetpointLeavingWaterOffset()).thenReturn(null);
 
         when(dataTransServiceMock.getCurrentFanDirection()).thenReturn(null);
-        when(dataTransServiceMock.getCurrentFanspeed()).thenReturn(null);
+        when(dataTransServiceMock.getCurrentFanspeed()).thenReturn(Enums.FanSpeed.NOTAVAILABLE);
         when(dataTransServiceMock.getEconoMode()).thenReturn(null);
         when(dataTransServiceMock.getStreamerMode()).thenReturn(null);
 
-        when(dataTransServiceMock.getCurrentFanDirectionHor()).thenReturn(null);
-        when(dataTransServiceMock.getCurrentFanDirectionVer()).thenReturn(null);
+        when(dataTransServiceMock.getCurrentFanDirectionHor()).thenReturn(Enums.FanMovementHor.NOTAVAILABLE);
+        when(dataTransServiceMock.getCurrentFanDirectionVer()).thenReturn(Enums.FanMovementVer.NOTAVAILABLE);
 
         when(dataTransServiceMock.getHolidayMode()).thenReturn(null);
 
@@ -378,16 +378,16 @@ public class OnectaDeviceHandlerTest {
         verify(callbackMock, times(1)).stateUpdated(new ChannelUID(thingMock.getUID(), CHANNEL_AC_FANMOVEMENT),
                 UnDefType.UNDEF);
         verify(callbackMock, times(1)).stateUpdated(new ChannelUID(thingMock.getUID(), CHANNEL_AC_FANSPEED),
-                UnDefType.UNDEF);
+                new StringType("NOTAVAILABLE"));
         verify(callbackMock, times(1)).stateUpdated(new ChannelUID(thingMock.getUID(), CHANNEL_AC_ECONOMODE),
                 UnDefType.UNDEF);
         verify(callbackMock, times(1)).stateUpdated(new ChannelUID(thingMock.getUID(), CHANNEL_AC_STREAMER),
                 UnDefType.UNDEF);
 
         verify(callbackMock, times(1)).stateUpdated(new ChannelUID(thingMock.getUID(), CHANNEL_AC_FANMOVEMENT_HOR),
-                UnDefType.UNDEF);
+                new StringType("NOTAVAILABLE"));
         verify(callbackMock, times(1)).stateUpdated(new ChannelUID(thingMock.getUID(), CHANNEL_AC_FANMOVEMENT_VER),
-                UnDefType.UNDEF);
+                new StringType("NOTAVAILABLE"));
         verify(callbackMock).stateUpdated(new ChannelUID(thingMock.getUID(), CHANNEL_AC_HOLIDAYMODE), UnDefType.UNDEF);
 
         // Test updatestate where no DelayPassed is required.
@@ -571,5 +571,51 @@ public class OnectaDeviceHandlerTest {
                 && arg.getStatusDetail() == ThingStatusDetail.COMMUNICATION_ERROR));
         verify(callbackMock, never()).statusUpdated(eq(thingMock),
                 argThat(arg -> arg.getStatus() == ThingStatus.ONLINE));
+    }
+
+    @Test
+    public void refreshCommandUpdatesOnlyTheRequestedChannel() {
+        ChannelUID channelUID = new ChannelUID(thingMock.getUID(), CHANNEL_AC_TEMP);
+        when(dataTransServiceMock.isAvailable()).thenReturn(true);
+        when(channelsRefreshDelayMock.isDelayPassed(anyString())).thenReturn(true);
+        when(dataTransServiceMock.getCurrentTemperatureSet()).thenReturn(20.5);
+
+        handler.handleCommand(channelUID, RefreshType.REFRESH);
+
+        verify(callbackMock).stateUpdated(channelUID, new DecimalType(20.5));
+        verify(callbackMock, times(1)).stateUpdated(any(), any());
+        verify(callbackMock, never()).statusUpdated(any(), any());
+        verify(channelsRefreshDelayMock, never()).add(any());
+    }
+
+    @Test
+    public void refreshCommandWithoutDataChangesNothing() {
+        handler.handleCommand(new ChannelUID(thingMock.getUID(), CHANNEL_AC_TEMP), RefreshType.REFRESH);
+
+        verify(callbackMock, never()).stateUpdated(any(), any());
+        verify(callbackMock, never()).statusUpdated(any(), any());
+    }
+
+    @Test
+    public void refreshCommandKeepsTheDelayAfterACommand() {
+        when(dataTransServiceMock.isAvailable()).thenReturn(true);
+        when(channelsRefreshDelayMock.isDelayPassed(anyString()))
+                .thenAnswer(invocation -> !CHANNEL_AC_TEMP.equals(invocation.getArgument(0)));
+
+        handler.handleCommand(new ChannelUID(thingMock.getUID(), CHANNEL_AC_TEMP), RefreshType.REFRESH);
+
+        verify(callbackMock, never()).stateUpdated(any(), any());
+    }
+
+    @Test
+    public void consumptionOfTheCurrentYearNeedsTheDataOfBothYears() {
+        when(dataTransServiceMock.isAvailable()).thenReturn(true);
+        when(dataTransServiceMock.getConsumptionHeatingMonth()).thenReturn(new Float[23]);
+
+        handler.handleCommand(new ChannelUID(thingMock.getUID(), CHANNEL_AC_ENERGY_HEATING_CURRENT_YEAR),
+                RefreshType.REFRESH);
+
+        verify(callbackMock).stateUpdated(new ChannelUID(thingMock.getUID(), CHANNEL_AC_ENERGY_HEATING_CURRENT_YEAR),
+                UnDefType.UNDEF);
     }
 }

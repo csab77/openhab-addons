@@ -13,7 +13,6 @@
 package org.openhab.binding.onecta.internal.handler;
 
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.openhab.binding.onecta.internal.constants.OnectaClimateControlConstants.CHANNEL_AC_OPERATIONMODE;
 import static org.openhab.binding.onecta.internal.constants.OnectaWaterTankConstants.*;
@@ -35,6 +34,7 @@ import org.openhab.core.config.core.Configuration;
 import org.openhab.core.library.types.*;
 import org.openhab.core.thing.*;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
+import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.UnDefType;
 
 /**
@@ -272,5 +272,28 @@ public class OnectaWaterTankHandlerTest {
                 && arg.getStatusDetail() == ThingStatusDetail.COMMUNICATION_ERROR));
         verify(callbackMock, never()).statusUpdated(eq(thingMock),
                 argThat(arg -> arg.getStatus() == ThingStatus.ONLINE));
+    }
+
+    @Test
+    public void refreshCommandUpdatesOnlyTheRequestedChannel() {
+        ChannelUID channelUID = new ChannelUID(thingMock.getUID(), CHANNEL_HWT_SETTEMP);
+        when(dataTransServiceMock.isAvailable()).thenReturn(true);
+        when(channelsRefreshDelayMock.isDelayPassed(anyString())).thenReturn(true);
+        when(dataTransServiceMock.getCurrentTankTemperatureSet()).thenReturn(48);
+
+        handler.handleCommand(channelUID, RefreshType.REFRESH);
+
+        verify(callbackMock).stateUpdated(channelUID, new DecimalType(48));
+        verify(callbackMock, times(1)).stateUpdated(any(), any());
+        verify(callbackMock, never()).statusUpdated(any(), any());
+        verify(channelsRefreshDelayMock, never()).add(any());
+    }
+
+    @Test
+    public void refreshCommandWithoutDataChangesNothing() {
+        handler.handleCommand(new ChannelUID(thingMock.getUID(), CHANNEL_HWT_SETTEMP), RefreshType.REFRESH);
+
+        verify(callbackMock, never()).stateUpdated(any(), any());
+        verify(callbackMock, never()).statusUpdated(any(), any());
     }
 }

@@ -16,6 +16,7 @@ import java.time.ZonedDateTime;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.onecta.internal.api.Enums;
 import org.openhab.binding.onecta.internal.api.OnectaConnectionClient;
@@ -29,11 +30,13 @@ import org.openhab.binding.onecta.internal.exception.DaikinCommunicationExceptio
  * @author Alexander Drent - Initial contribution
  *
  */
+@NonNullByDefault
 public class DataTransportService {
 
-    private String unitId;
-    private Enums.ManagementPoint managementPointType;
-    private Unit unit;
+    private final String unitId;
+    private final Enums.ManagementPoint managementPointType;
+    // replaced by the polling, while commands read it in other threads
+    private volatile @Nullable Unit unit;
     private final Supplier<@Nullable OnectaConnectionClient> connectionClientSupplier;
 
     public DataTransportService(String unitId, Enums.ManagementPoint managementPointType,
@@ -56,26 +59,34 @@ public class DataTransportService {
         this.unit = connectionClient == null ? null : connectionClient.getUnit(unitId);
     }
 
-    public Boolean isAvailable() {
-        return this.unit != null && getManagementPoint(this.managementPointType) != null;
+    public boolean isAvailable() {
+        return getManagementPoint(managementPointType) != null;
     }
 
     public Enums.ManagementPoint getManagementPointType() {
         return managementPointType;
     }
 
-    public ManagementPoint getManagementPoint(Enums.ManagementPoint managementPoint) {
-        return unit.findManagementPointsByType(managementPoint.getValue());
+    private @Nullable ManagementPoint getManagementPoint(Enums.ManagementPoint managementPoint) {
+        Unit unit = this.unit;
+        return unit == null ? null : unit.findManagementPointsByType(managementPoint.getValue());
     }
 
+    /**
+     * @throws IllegalStateException if there is no data of the unit yet
+     */
     public String getEmbeddedId() {
-        return getManagementPoint(this.managementPointType).getEmbeddedId();
+        ManagementPoint managementPoint = getManagementPoint(managementPointType);
+        if (managementPoint == null) {
+            throw new IllegalStateException("There is no data of unit " + unitId);
+        }
+        return managementPoint.getEmbeddedId();
     }
 
     /**
      * @return the current operation mode, or {@code null} if the management point does not report one
      */
-    public Enums.OperationMode getCurrentOperationMode() {
+    public Enums.@Nullable OperationMode getCurrentOperationMode() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)) //
                 .map(ManagementPoint::getOperationMode) //
                 .map(GatwaySubValueString::getValue) //
@@ -83,12 +94,31 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Enums.SetpointMode getSetpointMode() {
-        return Enums.SetpointMode.fromValue(getManagementPoint(this.managementPointType).getSetpointMode().getValue());
+    /**
+     * Commands address the settings of the current operation mode, so they are impossible without one.
+     */
+    private Enums.OperationMode requireCurrentOperationMode() {
+        Enums.OperationMode operationMode = getCurrentOperationMode();
+        if (operationMode == null) {
+            throw new IllegalStateException("The operation mode of unit " + unitId + " is unknown");
+        }
+        return operationMode;
     }
 
-    public Enums.HeatupMode getHeatupMode() {
-        return Enums.HeatupMode.fromValue(getManagementPoint(this.managementPointType).getHeatupMode().getValue());
+    public Enums.@Nullable SetpointMode getSetpointMode() {
+        return Optional.ofNullable(getManagementPoint(this.managementPointType)) //
+                .map(ManagementPoint::getSetpointMode) //
+                .map(GatwaySubValueString::getValue) //
+                .map(Enums.SetpointMode::fromValue) //
+                .orElse(null);
+    }
+
+    public Enums.@Nullable HeatupMode getHeatupMode() {
+        return Optional.ofNullable(getManagementPoint(this.managementPointType)) //
+                .map(ManagementPoint::getHeatupMode) //
+                .map(GatwaySubValueString::getValue) //
+                .map(Enums.HeatupMode::fromValue) //
+                .orElse(null);
     }
 
     public void setCurrentOperationMode(Enums.OperationMode value) throws DaikinCommunicationException {
@@ -96,31 +126,24 @@ public class DataTransportService {
     }
 
     public Enums.FanSpeed getCurrentFanspeed() {
-        String fanMode = Optional.ofNullable(getManagementPoint(Enums.ManagementPoint.CLIMATECONTROL))
+        Optional<AutoFanSpeed> fanSpeed = Optional.ofNullable(getManagementPoint(Enums.ManagementPoint.CLIMATECONTROL))
                 .map(ManagementPoint::getFanControl).map(FanControl::getValue).map(FanControlValue::getOperationModes)
-                .map(om -> om.getFanOperationMode(getCurrentOperationMode())).map(FanOnlyClass::getFanSpeed)
-                .map(AutoFanSpeed::getCurrentMode).map(FanCurrentMode::getValue).orElse("notavailable");
+                .map(om -> om.getFanOperationMode(getCurrentOperationMode())).map(FanOnlyClass::getFanSpeed);
+        String fanMode = fanSpeed.map(AutoFanSpeed::getCurrentMode).map(FanCurrentMode::getValue).orElse(null);
 
-        fanMode = (fanMode == null) ? "notavailable" : fanMode;
-
+        if (fanMode == null) {
+            return Enums.FanSpeed.NOTAVAILABLE;
+        }
         if (Enums.FanSpeedMode.FIXED.getValue().equals(fanMode)) {
-            Integer fanSpeed = Optional.ofNullable(getManagementPoint(Enums.ManagementPoint.CLIMATECONTROL))
-                    .map(ManagementPoint::getFanControl).map(FanControl::getValue)
-                    .map(FanControlValue::getOperationModes)
-                    .map(om -> om.getFanOperationMode(getCurrentOperationMode())).map(FanOnlyClass::getFanSpeed)
-                    .map(AutoFanSpeed::getModes).map(ActionTypesModes::getFixed).map(FanSpeedFixed::getValue)
-                    .orElse(null);
-
-            // getManagementPoint(Enums.ManagementPoint.CLIMATECONTROL).getFanControl().getValue()
-            // .getOperationModes().getFanOperationMode(getCurrentOperationMode()).getFanSpeed().getModes()
-            // .getFixed().getValue();
-            return Enums.FanSpeed.fromValue(String.format("%s_%s", fanMode, fanSpeed.toString()));
+            Integer level = fanSpeed.map(AutoFanSpeed::getModes).map(ActionTypesModes::getFixed)
+                    .map(FanSpeedFixed::getValue).orElse(null);
+            return level == null ? Enums.FanSpeed.NOTAVAILABLE : Enums.FanSpeed.fromValue(fanMode + "_" + level);
         }
         return Enums.FanSpeed.fromValue(fanMode);
     }
 
     public void setFanSpeed(Enums.FanSpeed value) throws DaikinCommunicationException {
-        getConnectionClient().setFanSpeed(unitId, getEmbeddedId(), getCurrentOperationMode(), value);
+        getConnectionClient().setFanSpeed(unitId, getEmbeddedId(), requireCurrentOperationMode(), value);
     }
 
     public Enums.FanMovementHor getCurrentFanDirectionHor() {
@@ -141,7 +164,7 @@ public class DataTransportService {
         return Enums.FanMovementVer.fromValue(fanMode);
     }
 
-    public Enums.FanMovement getCurrentFanDirection() {
+    public Enums.@Nullable FanMovement getCurrentFanDirection() {
         String setting = String.format("%s_%s", getCurrentFanDirectionHor().toString(),
                 getCurrentFanDirectionVer().toString());
         return switch (setting) {
@@ -157,31 +180,29 @@ public class DataTransportService {
     }
 
     public void setCurrentFanDirection(Enums.FanMovement value) throws DaikinCommunicationException {
-        getConnectionClient().setCurrentFanDirection(unitId, getEmbeddedId(), getCurrentOperationMode(), value);
+        getConnectionClient().setCurrentFanDirection(unitId, getEmbeddedId(), requireCurrentOperationMode(), value);
     }
 
     public void setCurrentFanDirectionHor(Enums.FanMovementHor value) throws DaikinCommunicationException {
-        getConnectionClient().setCurrentFanDirectionHor(unitId, getEmbeddedId(), getCurrentOperationMode(), value);
+        getConnectionClient().setCurrentFanDirectionHor(unitId, getEmbeddedId(), requireCurrentOperationMode(), value);
     }
 
     public void setCurrentFanDirectionVer(Enums.FanMovementVer value) throws DaikinCommunicationException {
-        getConnectionClient().setCurrentFanDirectionVer(unitId, getEmbeddedId(), getCurrentOperationMode(), value);
+        getConnectionClient().setCurrentFanDirectionVer(unitId, getEmbeddedId(), requireCurrentOperationMode(), value);
     }
 
-    public String getPowerOnOff() {
+    public @Nullable String getPowerOnOff() {
         return Optional.ofNullable(getManagementPoint(managementPointType)) // .
                 .map(ManagementPoint::getOnOffMode) // .
                 .map(GatwaySubValueString::getValue) // .
                 .orElse(null);
     }
 
-    public String getPowerfulModeOnOff() {
-        if (getManagementPoint(managementPointType) != null
-                && getManagementPoint(managementPointType).getPowerfulMode() != null) {
-            return getManagementPoint(this.managementPointType).getPowerfulMode().getValue();
-        } else {
-            return null;
-        }
+    public @Nullable String getPowerfulModeOnOff() {
+        return Optional.ofNullable(getManagementPoint(managementPointType)) //
+                .map(ManagementPoint::getPowerfulMode) //
+                .map(GatwaySubValueString::getValue) //
+                .orElse(null);
     }
 
     public void setPowerOnOff(Enums.OnOff value) throws DaikinCommunicationException {
@@ -192,7 +213,7 @@ public class DataTransportService {
         getConnectionClient().setPowerfulModeOnOff(unitId, getEmbeddedId(), value);
     }
 
-    public String getEconoMode() {
+    public @Nullable String getEconoMode() {
         return Optional.ofNullable(getManagementPoint(Enums.ManagementPoint.CLIMATECONTROL)) //
                 .map(ManagementPoint::getEconoMode) //
                 .map(GatwaySubValueString::getValue) //
@@ -203,13 +224,13 @@ public class DataTransportService {
         getConnectionClient().setEconoMode(unitId, getEmbeddedId(), value);
     }
 
-    public String getUnitName() {
+    public @Nullable String getUnitName() {
         return Optional.ofNullable(getManagementPoint(managementPointType)) //
                 .map(ManagementPoint::getNameValue) //
                 .orElse(null);
     }
 
-    public Number getCurrentTemperatureSet() {
+    public @Nullable Number getCurrentTemperatureSet() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)) //
                 .map(ManagementPoint::getTemperatureControl) //
                 .map(TemperatureControl::getValue) //
@@ -222,12 +243,14 @@ public class DataTransportService {
     }
 
     public void setCurrentTemperatureSet(float value) throws DaikinCommunicationException {
-        if (value <= getCurrentTemperatureSetMax().floatValue())
-            getConnectionClient().setCurrentTemperatureRoomSet(unitId, getEmbeddedId(), getCurrentOperationMode(),
+        Number max = getCurrentTemperatureSetMax();
+        if (max == null || value <= max.floatValue()) {
+            getConnectionClient().setCurrentTemperatureRoomSet(unitId, getEmbeddedId(), requireCurrentOperationMode(),
                     value);
+        }
     }
 
-    public Number getCurrentTemperatureSetMin() {
+    public @Nullable Number getCurrentTemperatureSetMin() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)) //
                 .map(ManagementPoint::getTemperatureControl) //
                 .map(TemperatureControl::getValue) //
@@ -239,7 +262,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Number getCurrentTemperatureSetMax() {
+    public @Nullable Number getCurrentTemperatureSetMax() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)) //
                 .map(ManagementPoint::getTemperatureControl) //
                 .map(TemperatureControl::getValue) //
@@ -251,7 +274,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Number getCurrentTemperatureSetStep() {
+    public @Nullable Number getCurrentTemperatureSetStep() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)) //
                 .map(ManagementPoint::getTemperatureControl) //
                 .map(TemperatureControl::getValue) //
@@ -263,7 +286,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Number getCurrentTankTemperatureSet() {
+    public @Nullable Number getCurrentTankTemperatureSet() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)) //
                 .map(ManagementPoint::getTemperatureControl) //
                 .map(TemperatureControl::getValue) //
@@ -276,12 +299,14 @@ public class DataTransportService {
     }
 
     public void setCurrentTankTemperatureSet(float value) throws DaikinCommunicationException {
-        if (value <= getCurrentTankTemperatureSetMax().floatValue())
-            getConnectionClient().setCurrentTemperatureHotWaterSet(unitId, getEmbeddedId(), getCurrentOperationMode(),
-                    value);
+        Number max = getCurrentTankTemperatureSetMax();
+        if (max == null || value <= max.floatValue()) {
+            getConnectionClient().setCurrentTemperatureHotWaterSet(unitId, getEmbeddedId(),
+                    requireCurrentOperationMode(), value);
+        }
     }
 
-    public Number getCurrentTankTemperatureSetMin() {
+    public @Nullable Number getCurrentTankTemperatureSetMin() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getTemperatureControl)//
                 .map(TemperatureControl::getValue)//
@@ -293,7 +318,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Number getCurrentTankTemperatureSetMax() {
+    public @Nullable Number getCurrentTankTemperatureSetMax() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getTemperatureControl)//
                 .map(TemperatureControl::getValue)//
@@ -305,7 +330,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Number getCurrentTankTemperatureSetStep() {
+    public @Nullable Number getCurrentTankTemperatureSetStep() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getTemperatureControl)//
                 .map(TemperatureControl::getValue)//
@@ -317,7 +342,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Number getSetpointLeavingWaterTemperature() {
+    public @Nullable Number getSetpointLeavingWaterTemperature() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getTemperatureControl)//
                 .map(TemperatureControl::getValue)//
@@ -330,11 +355,11 @@ public class DataTransportService {
     }
 
     public void setSetpointLeavingWaterTemperature(float value) throws DaikinCommunicationException {
-        getConnectionClient().setSetpointLeavingWaterTemperature(unitId, getEmbeddedId(), getCurrentOperationMode(),
+        getConnectionClient().setSetpointLeavingWaterTemperature(unitId, getEmbeddedId(), requireCurrentOperationMode(),
                 value);
     }
 
-    public Number getSetpointLeavingWaterOffset() {
+    public @Nullable Number getSetpointLeavingWaterOffset() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getTemperatureControl)//
                 .map(TemperatureControl::getValue)//
@@ -347,10 +372,11 @@ public class DataTransportService {
     }
 
     public void setSetpointLeavingWaterOffset(float value) throws DaikinCommunicationException {
-        getConnectionClient().setSetpointLeavingWaterOffset(unitId, getEmbeddedId(), getCurrentOperationMode(), value);
+        getConnectionClient().setSetpointLeavingWaterOffset(unitId, getEmbeddedId(), requireCurrentOperationMode(),
+                value);
     }
 
-    public Number getIndoorTemperature() {
+    public @Nullable Number getIndoorTemperature() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getSensoryData)//
                 .map(SensoryData::getValue)//
@@ -358,7 +384,7 @@ public class DataTransportService {
                 .map(IconID::getValue).orElse(null);
     }
 
-    public Number getLeavingWaterTemperature() {
+    public @Nullable Number getLeavingWaterTemperature() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getSensoryData)//
                 .map(SensoryData::getValue)//
@@ -366,7 +392,7 @@ public class DataTransportService {
                 .map(IconID::getValue).orElse(null);
     }
 
-    public Number getTankTemperature() {
+    public @Nullable Number getTankTemperature() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getSensoryData)//
                 .map(SensoryData::getValue)//
@@ -374,7 +400,7 @@ public class DataTransportService {
                 .map(IconID::getValue).orElse(null);
     }
 
-    public Number getIndoorHumidity() {
+    public @Nullable Number getIndoorHumidity() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getSensoryData)//
                 .map(SensoryData::getValue)//
@@ -382,12 +408,11 @@ public class DataTransportService {
                 .map(IconID::getValue).orElse(null);
     }
 
-    public ZonedDateTime getTimeStamp() {
-        return Optional.ofNullable(ZonedDateTime.parse(unit.getTimestamp()))//
-                .orElse(null);
+    public @Nullable ZonedDateTime getTimeStamp() {
+        return Optional.ofNullable(unit).map(Unit::getTimestamp).map(ZonedDateTime::parse).orElse(null);
     }
 
-    public Number getOutdoorTemperature() {
+    public @Nullable Number getOutdoorTemperature() {
         return Optional.ofNullable(getManagementPoint(Enums.ManagementPoint.CLIMATECONTROL))//
                 .map(ManagementPoint::getSensoryData)//
                 .map(SensoryData::getValue)//
@@ -396,7 +421,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public String getStreamerMode() {
+    public @Nullable String getStreamerMode() {
         return Optional.ofNullable(getManagementPoint(Enums.ManagementPoint.CLIMATECONTROL))//
                 .map(ManagementPoint::getStreamerMode)//
                 .map(GatwaySubValueString::getValue)//
@@ -407,21 +432,21 @@ public class DataTransportService {
         getConnectionClient().setStreamerMode(unitId, getEmbeddedId(), value);
     }
 
-    public String getHolidayMode() {
+    public @Nullable String getHolidayMode() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getHolidayMode)//
                 .map(HolidayMode::getValue)//
                 .orElse(null);
     }
 
-    public Boolean getIsHolidayModeActive() {
+    public @Nullable Boolean getIsHolidayModeActive() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getisHolidayModeActive)//
                 .map(GatwaySubValueBoolean::getValue)//
                 .orElse(null);
     }
 
-    public Boolean getIsPowerfulModeActive() {
+    public @Nullable Boolean getIsPowerfulModeActive() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getisHolidayModeActive)//
                 .map(GatwaySubValueBoolean::getValue)//
@@ -432,7 +457,7 @@ public class DataTransportService {
         getConnectionClient().setHolidayMode(unitId, getEmbeddedId(), value);
     }
 
-    public Float[] getConsumptionCoolingDay() {
+    public Float @Nullable [] getConsumptionCoolingDay() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getConsumptionData)//
                 .map(ConsumptionData::getValue)//
@@ -442,7 +467,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Float[] getConsumptionCoolingWeek() {
+    public Float @Nullable [] getConsumptionCoolingWeek() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getConsumptionData)//
                 .map(ConsumptionData::getValue)//
@@ -452,7 +477,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Float[] getConsumptionCoolingMonth() {
+    public Float @Nullable [] getConsumptionCoolingMonth() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getConsumptionData)//
                 .map(ConsumptionData::getValue)//
@@ -462,7 +487,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Float[] getConsumptionHeatingDay() {
+    public Float @Nullable [] getConsumptionHeatingDay() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getConsumptionData)//
                 .map(ConsumptionData::getValue)//
@@ -472,7 +497,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Float[] getConsumptionHeatingWeek() {
+    public Float @Nullable [] getConsumptionHeatingWeek() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getConsumptionData)//
                 .map(ConsumptionData::getValue)//
@@ -482,7 +507,7 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Float[] getConsumptionHeatingMonth() {
+    public Float @Nullable [] getConsumptionHeatingMonth() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))//
                 .map(ManagementPoint::getConsumptionData)//
                 .map(ConsumptionData::getValue)//
@@ -492,92 +517,92 @@ public class DataTransportService {
                 .orElse(null);
     }
 
-    public Boolean getDaylightSavingTimeEnabled() {
+    public @Nullable Boolean getDaylightSavingTimeEnabled() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))
                 .map(ManagementPoint::getDaylightSavingTimeEnabled).map(GatwaySubValueBoolean::getValue).orElse(null);
     }
 
-    public String getFirmwareVerion() {
+    public @Nullable String getFirmwareVerion() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))
                 .map(ManagementPoint::getFirmwareVersion).map(GatwaySubValueString::getValue).orElse(null);
     }
 
-    public Boolean getIsFirmwareUpdateSupported() {
+    public @Nullable Boolean getIsFirmwareUpdateSupported() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))
                 .map(ManagementPoint::getIsFirmwareUpdateSupported).map(GatwaySubValueBoolean::getValue).orElse(null);
     }
 
-    public Boolean getIsInErrorState() {
+    public @Nullable Boolean getIsInErrorState() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)).map(ManagementPoint::getIsInErrorState)
                 .map(GatwaySubValueBoolean::getValue).orElse(null);
     }
 
-    public String getErrorCode() {
+    public @Nullable String getErrorCode() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)).map(ManagementPoint::getErrorCode)
                 .map(GatwaySubValueString::getValue).orElse(null);
     }
 
-    public Boolean getIsInEmergencyState() {
+    public @Nullable Boolean getIsInEmergencyState() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))
                 .map(ManagementPoint::getIsInEmergencyState).map(GatwaySubValueBoolean::getValue).orElse(null);
     }
 
-    public Boolean getIsInInstallerState() {
+    public @Nullable Boolean getIsInInstallerState() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))
                 .map(ManagementPoint::getIsInInstallerState).map(GatwaySubValueBoolean::getValue).orElse(null);
     }
 
-    public Boolean getIsInWarningState() {
+    public @Nullable Boolean getIsInWarningState() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))
                 .map(ManagementPoint::getIsInWarningState).map(GatwaySubValueBoolean::getValue).orElse(null);
     }
 
-    public Boolean getIsLedEnabled() {
+    public @Nullable Boolean getIsLedEnabled() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)).map(ManagementPoint::getIsLedEnabled)
                 .map(GatwaySubValueBoolean::getValue).orElse(null);
     }
 
-    public String getRegionCode() {
+    public @Nullable String getRegionCode() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)).map(ManagementPoint::getRegionCode)
                 .map(GatwaySubValueString::getValue).orElse(null);
     }
 
-    public String getSerialNumber() {
+    public @Nullable String getSerialNumber() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)).map(ManagementPoint::getSerialNumber)
                 .map(GatwaySubValueString::getValue).orElse(null);
     }
 
-    public String getSsid() {
+    public @Nullable String getSsid() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)).map(ManagementPoint::getSsid)
                 .map(GatwaySubValueString::getValue).orElse(null);
     }
 
-    public String getTimeZone() {
+    public @Nullable String getTimeZone() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)).map(ManagementPoint::getTimeZone)
                 .map(GatwaySubValueString::getValue).orElse(null);
     }
 
-    public String getWifiConectionSSid() {
+    public @Nullable String getWifiConectionSSid() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))
                 .map(ManagementPoint::getWifiConnectionSSID).map(GatwaySubValueString::getValue).orElse(null);
     }
 
-    public Integer getWifiConectionStrength() {
+    public @Nullable Integer getWifiConectionStrength() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType))
                 .map(ManagementPoint::getWifiConnectionStrength).map(GatwaySubValueInteger::getValue).orElse(null);
     }
 
-    public String getModelInfo() {
+    public @Nullable String getModelInfo() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)).map(ManagementPoint::getModelInfo)
                 .map(GatwaySubValueString::getValue).orElse(null);
     }
 
-    public String getIpAddress() {
+    public @Nullable String getIpAddress() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)).map(ManagementPoint::getIpAddress)
                 .map(GatwaySubValueString::getValue).orElse(null);
     }
 
-    public String getMacAddress() {
+    public @Nullable String getMacAddress() {
         return Optional.ofNullable(getManagementPoint(this.managementPointType)).map(ManagementPoint::getMacAddress)
                 .map(GatwaySubValueString::getValue).orElse(null);
     }
