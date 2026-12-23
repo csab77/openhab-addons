@@ -128,7 +128,7 @@ public class OnectaConnectionClientTest {
 
     @Test
     public void acceptedChangeIsKeptUntilOnectaReportsIt() throws Exception {
-        String unit = "[{\"id\":\"1\",\"timestamp\":\"%s\",\"managementPoints\":[{\"managementPointType\":\"gateway\",\"onOffMode\":{\"value\":\"off\"}}]}]";
+        String unit = "[{\"id\":\"1\",\"managementPoints\":[{\"managementPointType\":\"gateway\",\"name\":{\"value\":\"%s\"},\"onOffMode\":{\"value\":\"off\"}}]}]";
         respondWith(200, unit.formatted("first"));
         respondWith(200, unit.formatted("second"));
         respondWith(200, unit.formatted("third"));
@@ -136,20 +136,20 @@ public class OnectaConnectionClientTest {
 
         client.applyAcceptedChange("1", Duration.ofSeconds(15),
                 changed -> changed.findManagementPointsByType("gateway").getOnOffMode().setValue("on"));
-        assertEquals("first on", timestampAndPower());
+        assertEquals("first on", nameAndPower());
 
         nanoTime.addAndGet(TimeUnit.SECONDS.toNanos(14));
         client.refreshUnitsData();
-        assertEquals("second on", timestampAndPower());
+        assertEquals("second on", nameAndPower());
 
         nanoTime.addAndGet(TimeUnit.SECONDS.toNanos(1));
         client.refreshUnitsData();
-        assertEquals("third off", timestampAndPower());
+        assertEquals("third off", nameAndPower());
     }
 
-    private String timestampAndPower() {
+    private String nameAndPower() {
         Unit unit = Objects.requireNonNull(client.getUnit("1"));
-        return unit.getTimestamp() + " " + unit.findManagementPointsByType("gateway").getOnOffMode().getValue();
+        return unit.getDisplayName() + " " + unit.findManagementPointsByType("gateway").getOnOffMode().getValue();
     }
 
     @Test

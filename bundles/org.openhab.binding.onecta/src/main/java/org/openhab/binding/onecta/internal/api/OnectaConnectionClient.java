@@ -66,8 +66,7 @@ public class OnectaConnectionClient {
     private static final String HTTPHEADER_REMAINING_MINUTE = "X-RateLimit-Remaining-minute";
     private static final String HTTPHEADER_REMAINING_DAY = "X-RateLimit-Remaining-day";
     private static final Duration DEFAULT_RETRY_AFTER = Duration.ofMinutes(1);
-    private static final long REQUEST_TIMEOUT = 20; // seconds, the framework expects a command to be finished within 30
-                                                    // seconds
+    private static final long REQUEST_TIMEOUT = 20; // seconds
     private static final int MAX_ERROR_BODY_LENGTH = 200;
     private static final Gson GSON = new Gson();
 

@@ -83,10 +83,9 @@ If a heat pump has several heating zones, the binding only supports the first on
 | `basic#econo-mode`               | Switch               | RW         | Reduces the maximum power consumption                                                                                                                                                                             |
 | `basic#streamer`                 | Switch               | RW         | Air purification by the streamer                                                                                                                                                                                  |
 | `basic#powerful-mode`            | Switch               | RW         | Maximum power for a short time                                                                                                                                                                                    |
-| `basic#holiday-mode`             | Switch               | R          | The holiday mode is enabled                                                                                                                                                                                       |
+| `basic#holiday-mode`             | Switch               | R          | The holiday mode is active                                                                                                                                                                                        |
 | `basic#set-leaving-water-offset` | Number:Temperature   | RW         | Offset of the leaving water temperature (heat pumps only)                                                                                                                                                         |
 | `basic#set-leaving-water-temp`   | Number:Temperature   | RW         | Setpoint of the leaving water temperature (heat pumps only)                                                                                                                                                       |
-| `basic#timestamp`                | DateTime             | R          | Time of the data provided by the unit                                                                                                                                                                             |
 
 The setpoints refer to the current operation mode.
 Setpoints are rounded to the step size of the unit, and setpoints out of its range are rejected.
@@ -158,7 +157,7 @@ The following addresses are possible, for example:
 - `https://<your domain>/onecta/result`
 - `https://<your local IP address>:8443/onecta/result`
 - `https://openhabianpi:8443/onecta/result`
-- `https://home.myopenhab.org/onecta/result`
+- `https://home.myopenhab.org/onecta/result`, only as redirect URI (see below)
 
 The portal provides a client ID and a client secret for the application.
 It shows the client secret only once, so store it safely.
@@ -169,6 +168,7 @@ By default, the portal allows only one application per developer account.
 1. Open `https://<your openHAB address>/onecta` in your browser.
    The browser shows a warning if openHAB uses a self-signed certificate, which you can accept.
    A private window avoids problems with former logins.
+   Use the local address of openHAB, because the form does not work through myopenHAB.
 
    ![Overview of the accounts](doc/pairing-overview.png)
 
@@ -191,7 +191,7 @@ An existing pairing stays valid until the new one is completed.
 
 To use several Onecta accounts, create an `account` Bridge for each of them and pair them one after the other.
 Each Bridge stores its own tokens.
-They are deleted together with the Bridge, unless it is defined in a `.things` file.
+They are deleted together with the Bridge, unless it is disabled or defined in a `.things` file.
 
 The pages at `/onecta` do not require an openHAB login, so do not make them accessible from the internet without further protection.
 

@@ -34,7 +34,6 @@ import org.openhab.binding.onecta.internal.api.Enums;
 import org.openhab.binding.onecta.internal.exception.DaikinCommandRejectedException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
 import org.openhab.binding.onecta.internal.exception.DaikinRateLimitException;
-import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.QuantityType;
@@ -107,7 +106,6 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         assertEquals(new StringType("VERTICAL"), states.get(CHANNEL_AC_FANMOVEMENT));
         assertEquals(UnDefType.UNDEF, states.get(CHANNEL_AC_FANMOVEMENT_HOR));
         assertEquals(new StringType("SWING"), states.get(CHANNEL_AC_FANMOVEMENT_VER));
-        assertEquals(new DateTimeType("2023-07-30T08:31:10.853Z"), states.get(CHANNEL_AC_TIMESTAMP));
         assertEquals("Kantoor", thing.getProperties().get("name"));
     }
 
@@ -142,15 +140,13 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
     public void incompleteDataDoesNotAffectOtherChannels() {
         JsonObject unit = readUnit(UNIT_VERTICAL_SWING);
         unit.addProperty("id", "not a UUID");
-        unit.addProperty("timestamp", "");
         unit.getAsJsonArray("managementPoints").set(0, new JsonObject());
-        managementPoint(unit, CLIMATE_CONTROL).add("holidayMode", new JsonObject());
+        managementPoint(unit, CLIMATE_CONTROL).add("isHolidayModeActive", new JsonObject());
 
         createInitializedHandler(unit);
 
         var states = updatedStates();
         assertEquals(ThingStatus.ONLINE, lastStatus());
-        assertEquals(UnDefType.UNDEF, states.get(CHANNEL_AC_TIMESTAMP));
         assertEquals(UnDefType.UNDEF, states.get(CHANNEL_AC_HOLIDAYMODE));
         assertEquals(new QuantityType<>("20 °C"), states.get(CHANNEL_AC_TEMP));
     }
@@ -500,6 +496,19 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         verifyNoInteractions(connectionClient);
         assertNotNull(updatedStates().get(channelId));
         assertTrue(updatedStatuses().isEmpty(), "the status must not change");
+    }
+
+    @Test
+    public void scheduledHolidayIsNotActiveYet() {
+        JsonObject unit = readUnit(UNIT_VERTICAL_SWING);
+        JsonObject climateControl = managementPoint(unit, CLIMATE_CONTROL);
+        climateControl.getAsJsonObject("holidayMode").getAsJsonObject("value").addProperty("enabled", true);
+        createInitializedHandler(unit);
+        assertEquals(OnOffType.OFF, updatedStates().get(CHANNEL_AC_HOLIDAYMODE));
+
+        climateControl.getAsJsonObject("isHolidayModeActive").addProperty("value", true);
+        createInitializedHandler(unit);
+        assertEquals(OnOffType.ON, updatedStates().get(CHANNEL_AC_HOLIDAYMODE));
     }
 
     @Test

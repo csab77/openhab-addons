@@ -24,7 +24,6 @@ import org.openhab.binding.onecta.internal.api.Enums;
 public class Unit {
     private String id;
     private List<ManagementPoint> managementPoints;
-    private String timestamp;
     private GatewaySubValueBoolean isCloudConnectionUp;
     private final transient Instant receivedAt = Instant.now();
 
@@ -34,10 +33,6 @@ public class Unit {
 
     public List<ManagementPoint> getManagementPoints() {
         return managementPoints == null ? List.of() : managementPoints;
-    }
-
-    public String getTimestamp() {
-        return timestamp;
     }
 
     public GatewaySubValueBoolean getIsCloudConnectionUp() {
