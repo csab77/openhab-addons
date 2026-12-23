@@ -70,7 +70,7 @@ public class OnectaBridgeHandlerFactory extends BaseThingHandlerFactory {
 
         if (thingTypeUID.equals((THING_TYPE_BRIDGE))) {
             return new OnectaBridgeHandler((Bridge) thing,
-                    new OnectaConnectionClient(httpClient, tokenRefresher, OAUTH2_SERVICE_HANDLE));
+                    new OnectaConnectionClient(httpClient, tokenRefresher, thing.getUID().getAsString()));
         } else if (thingTypeUID.equals(THING_TYPE_CLIMATECONTROL)) {
             return new OnectaDeviceHandler(thing);
         } else if (thingTypeUID.equals((THING_TYPE_GATEWAY))) {

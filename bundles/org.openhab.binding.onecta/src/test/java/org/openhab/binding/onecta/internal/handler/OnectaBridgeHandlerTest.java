@@ -145,6 +145,14 @@ public class OnectaBridgeHandlerTest {
         verify(onectaDeviceHandlerMock).refreshDevice();
     }
 
+    @Test
+    public void removingTheBridgeRemovesItsTokens() {
+        handler.handleRemoval();
+
+        verify(onectaConnectionClientMock).removeTokens();
+        verify(callbackMock).statusUpdated(eq(bridgeMock), argThat(info -> info.getStatus() == ThingStatus.REMOVED));
+    }
+
     private void pollDevices() throws Exception {
         Method pollDevices = OnectaBridgeHandler.class.getDeclaredMethod("pollDevices");
         pollDevices.setAccessible(true);

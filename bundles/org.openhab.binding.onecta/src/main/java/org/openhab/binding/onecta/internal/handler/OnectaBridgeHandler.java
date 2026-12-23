@@ -84,6 +84,12 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
         }
     }
 
+    @Override
+    public void handleRemoval() {
+        onectaConnectionClient.removeTokens();
+        super.handleRemoval();
+    }
+
     private void pollDevices() {
         logger.debug("pollDevices.");
 

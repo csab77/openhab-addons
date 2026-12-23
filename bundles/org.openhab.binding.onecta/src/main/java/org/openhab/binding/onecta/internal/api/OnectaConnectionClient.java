@@ -81,6 +81,13 @@ public class OnectaConnectionClient {
         return units;
     }
 
+    /**
+     * Removes the stored tokens. The account has to be paired again afterwards.
+     */
+    public void removeTokens() {
+        tokenRefresher.removeTokensFromStorage(serviceHandle);
+    }
+
     private void fetchAccessToken() throws DaikinCommunicationException {
         logger.debug("Refresh token.");
         try {

@@ -15,10 +15,12 @@ package org.openhab.binding.onecta.internal.handler;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
+import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.THING_TYPE_BRIDGE;
 import static org.openhab.binding.onecta.internal.constants.OnectaGatewayConstants.*;
 
 import java.lang.reflect.Field;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,17 +28,22 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openhab.binding.onecta.internal.api.OnectaConnectionClient;
+import org.openhab.binding.onecta.internal.api.dto.units.Unit;
 import org.openhab.binding.onecta.internal.service.DataTransportService;
 import org.openhab.core.config.core.Configuration;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.StringType;
+import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingUID;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
 import org.openhab.core.types.UnDefType;
+
+import com.google.gson.Gson;
 
 /**
  *
@@ -90,6 +97,27 @@ public class OnectaGatewayHandlerTest {
         when(dataTransServiceMock.isAvailable()).thenReturn(true);
         handler.initialize();
         verify(callbackMock).statusUpdated(eq(thingMock), argThat(arg -> arg.getStatus().equals(ThingStatus.ONLINE)));
+    }
+
+    @Test
+    public void unitDataIsReadThroughTheBridge() {
+        ThingUID bridgeUid = new ThingUID(THING_TYPE_BRIDGE, "account");
+        Unit unit = Objects.requireNonNull(new Gson().fromJson("""
+                {"_id":"ThisIsDummyID","managementPoints":[{"managementPointType":"gateway"}]}""", Unit.class));
+        OnectaConnectionClient connectionClient = mock(OnectaConnectionClient.class);
+        when(connectionClient.getUnit("ThisIsDummyID")).thenReturn(unit);
+        OnectaBridgeHandler bridgeHandler = mock(OnectaBridgeHandler.class);
+        when(bridgeHandler.getConnectionClient()).thenReturn(connectionClient);
+        Bridge bridge = mock(Bridge.class);
+        when(bridge.getHandler()).thenReturn(bridgeHandler);
+        when(thingMock.getBridgeUID()).thenReturn(bridgeUid);
+        when(callbackMock.getBridge(bridgeUid)).thenReturn(bridge);
+
+        OnectaGatewayHandler handlerWithBridge = new OnectaGatewayHandler(thingMock);
+        handlerWithBridge.setCallback(callbackMock);
+        handlerWithBridge.initialize();
+
+        verify(callbackMock).statusUpdated(eq(thingMock), argThat(arg -> arg.getStatus() == ThingStatus.ONLINE));
     }
 
     @Test
