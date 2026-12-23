@@ -13,6 +13,7 @@
 package org.openhab.binding.onecta.internal.service;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -126,6 +127,23 @@ public class DataTransportService {
         return getManagementPoint(managementPointType) != null;
     }
 
+    /**
+     * @return whether the unit is connected to the cloud. Otherwise its data is outdated.
+     */
+    public boolean isConnected() {
+        Unit unit = this.unit;
+        return unit != null && Optional.ofNullable(unit.getIsCloudConnectionUp()).map(GatewaySubValueBoolean::getValue)
+                .orElse(true);
+    }
+
+    /**
+     * @return the time at which the data was received, or {@code null} if there is none
+     */
+    public @Nullable LocalDateTime getReceivedAt() {
+        Unit unit = this.unit;
+        return unit == null ? null : unit.getReceivedAt();
+    }
+
     public Enums.ManagementPoint getManagementPointType() {
         return managementPointType;
     }
@@ -220,18 +238,30 @@ public class DataTransportService {
         return Enums.FanSpeed.fromValue(fanMode);
     }
 
+    /**
+     * Sets the fan mode and, if it is fixed, also the level.
+     */
     public void setFanSpeed(Enums.FanSpeed value) throws DaikinCommunicationException {
         Enums.OperationMode operationMode = requireCurrentOperationMode();
-        getConnectionClient().setFanSpeed(unitId, getEmbeddedId(), operationMode, value);
-        applyAcceptedChange(managementPoint -> {
-            Optional<AutoFanSpeed> fanSpeed = getFanSettings(managementPoint, operationMode)
-                    .map(FanOnlyClass::getFanSpeed);
-            fanSpeed.map(AutoFanSpeed::getCurrentMode).ifPresent(mode -> mode.setValue(value.getValueMode()));
-            if (Enums.FanSpeed.MODE_FIXED.equals(value.getValueMode())) {
-                fanSpeed.map(AutoFanSpeed::getModes).map(ActionTypesModes::getFixed)
-                        .ifPresent(level -> level.setValue(value.getValueSpeed()));
-            }
-        });
+        boolean isFixed = Enums.FanSpeed.MODE_FIXED.equals(value.getValueMode());
+        Optional<AutoFanSpeed> settings = getFanSettings().map(FanOnlyClass::getFanSpeed);
+        // check both first, otherwise only a part of the command would be executed
+        requireSupported(settings.map(AutoFanSpeed::getCurrentMode).orElse(null), value.getValueMode(), "fan mode");
+        if (isFixed) {
+            requireSupportedLevel(settings.map(AutoFanSpeed::getModes).map(ActionTypesModes::getFixed).orElse(null),
+                    value.getValueSpeed());
+        }
+
+        getConnectionClient().setFanMode(unitId, getEmbeddedId(), operationMode, value);
+        applyAcceptedChange(
+                managementPoint -> getFanSettings(managementPoint, operationMode).map(FanOnlyClass::getFanSpeed)
+                        .map(AutoFanSpeed::getCurrentMode).ifPresent(mode -> mode.setValue(value.getValueMode())));
+        if (isFixed) {
+            getConnectionClient().setFanLevel(unitId, getEmbeddedId(), operationMode, value);
+            applyAcceptedChange(managementPoint -> getFanSettings(managementPoint, operationMode)
+                    .map(FanOnlyClass::getFanSpeed).map(AutoFanSpeed::getModes).map(ActionTypesModes::getFixed)
+                    .ifPresent(level -> level.setValue(value.getValueSpeed())));
+        }
     }
 
     public Enums.@Nullable FanMovementHor getCurrentFanDirectionHor() {
@@ -268,10 +298,10 @@ public class DataTransportService {
         boolean hasVertical = getFanDirectionVer() != null;
         // check both axes first, otherwise only a part of the command would be executed
         if (hasHorizontal || value.getHorizontal() != Enums.FanMovementHor.STOPPED) {
-            requireSupported(getFanDirectionHor(), value.getHorizontal().getValue(), "horizontal");
+            requireSupported(getFanDirectionHor(), value.getHorizontal().getValue(), "horizontal fan direction");
         }
         if (hasVertical || value.getVertical() != Enums.FanMovementVer.STOPPED || !hasHorizontal) {
-            requireSupported(getFanDirectionVer(), value.getVertical().getValue(), "vertical");
+            requireSupported(getFanDirectionVer(), value.getVertical().getValue(), "vertical fan direction");
         }
         if (hasHorizontal) {
             setCurrentFanDirectionHor(value.getHorizontal());
@@ -282,7 +312,7 @@ public class DataTransportService {
     }
 
     public void setCurrentFanDirectionHor(Enums.FanMovementHor value) throws DaikinCommunicationException {
-        requireSupported(getFanDirectionHor(), value.getValue(), "horizontal");
+        requireSupported(getFanDirectionHor(), value.getValue(), "horizontal fan direction");
         Enums.OperationMode operationMode = requireCurrentOperationMode();
         getConnectionClient().setCurrentFanDirectionHor(unitId, getEmbeddedId(), operationMode, value);
         applyAcceptedChange(managementPoint -> getFanSettings(managementPoint, operationMode)
@@ -291,7 +321,7 @@ public class DataTransportService {
     }
 
     public void setCurrentFanDirectionVer(Enums.FanMovementVer value) throws DaikinCommunicationException {
-        requireSupported(getFanDirectionVer(), value.getValue(), "vertical");
+        requireSupported(getFanDirectionVer(), value.getValue(), "vertical fan direction");
         Enums.OperationMode operationMode = requireCurrentOperationMode();
         getConnectionClient().setCurrentFanDirectionVer(unitId, getEmbeddedId(), operationMode, value);
         applyAcceptedChange(managementPoint -> getFanSettings(managementPoint, operationMode)
@@ -299,16 +329,28 @@ public class DataTransportService {
                 .ifPresent(direction -> direction.setValue(value.getValue())));
     }
 
-    private void requireSupported(@Nullable FanCurrentMode direction, String value, String axis)
+    private static void requireSupported(@Nullable FanCurrentMode setting, String value, String name)
             throws DaikinCommandRejectedException {
-        if (direction == null) {
-            throw new DaikinCommandRejectedException(
-                    "The unit has no " + axis + " fan direction in the current operation mode");
+        if (setting == null) {
+            throw new DaikinCommandRejectedException("The unit has no " + name + " in the current operation mode");
         }
-        String[] supportedValues = direction.getValues();
+        String[] supportedValues = setting.getValues();
         if (supportedValues != null && !List.of(supportedValues).contains(value)) {
-            throw new DaikinCommandRejectedException("The unit does not support the " + axis + " fan direction \""
-                    + value + "\" in the current operation mode");
+            throw new DaikinCommandRejectedException(
+                    "The unit does not support the " + name + " \"" + value + "\" in the current operation mode");
+        }
+    }
+
+    private static void requireSupportedLevel(@Nullable FanSpeedFixed setting, int level)
+            throws DaikinCommandRejectedException {
+        if (setting == null) {
+            throw new DaikinCommandRejectedException("The unit has no fan levels in the current operation mode");
+        }
+        Integer min = setting.getMinValue();
+        Integer max = setting.getMaxValue();
+        if (min != null && level < min || max != null && level > max) {
+            throw new DaikinCommandRejectedException(
+                    "The fan level %d is out of the range from %d to %d".formatted(level, min, max));
         }
     }
 

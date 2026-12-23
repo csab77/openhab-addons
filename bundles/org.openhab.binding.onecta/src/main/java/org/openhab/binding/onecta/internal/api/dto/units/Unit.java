@@ -12,7 +12,12 @@
  */
 package org.openhab.binding.onecta.internal.api.dto.units;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Objects;
+
+import org.openhab.binding.onecta.internal.api.Enums;
 
 import com.google.gson.annotations.SerializedName;
 
@@ -27,6 +32,8 @@ public class Unit {
     private List<ManagementPoint> managementPoints;
     private String embeddedId;
     private String timestamp;
+    private GatewaySubValueBoolean isCloudConnectionUp;
+    private final transient LocalDateTime receivedAt = LocalDateTime.now(ZoneId.systemDefault());
 
     public String getId() {
         return id;
@@ -50,6 +57,30 @@ public class Unit {
 
     public String getTimestamp() {
         return timestamp;
+    }
+
+    public GatewaySubValueBoolean getIsCloudConnectionUp() {
+        return isCloudConnectionUp;
+    }
+
+    /**
+     * @return the time at which this data was received from Onecta
+     */
+    public LocalDateTime getReceivedAt() {
+        return receivedAt;
+    }
+
+    /**
+     * Units without a climateControl management point, like the Daikin Home Hub, are named after the first management
+     * point that has a name.
+     *
+     * @return the name of the unit, or its ID if it has none
+     */
+    public String getDisplayName() {
+        ManagementPoint climateControl = findManagementPointsByType(Enums.ManagementPoint.CLIMATECONTROL.getValue());
+        List<ManagementPoint> candidates = climateControl == null ? getManagementPoints() : List.of(climateControl);
+        return candidates.stream().filter(Objects::nonNull).map(ManagementPoint::getNameValue)
+                .filter(name -> name != null && !name.isEmpty()).findFirst().orElse(id);
     }
 
     public ManagementPoint findManagementPointsByType(String key) {

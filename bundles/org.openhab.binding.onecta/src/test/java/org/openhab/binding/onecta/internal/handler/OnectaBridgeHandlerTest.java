@@ -12,25 +12,28 @@
  */
 package org.openhab.binding.onecta.internal.handler;
 
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.*;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openhab.binding.onecta.internal.api.OnectaConnectionClient;
+import org.openhab.binding.onecta.internal.api.dto.units.Unit;
+import org.openhab.binding.onecta.internal.api.dto.units.Units;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationForbiddenException;
 import org.openhab.binding.onecta.internal.exception.DaikinRateLimitException;
@@ -42,8 +45,11 @@ import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.ThingTypeUID;
 import org.openhab.core.thing.binding.ThingHandler;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
+import org.openhab.core.thing.binding.builder.BridgeBuilder;
 import org.openhab.core.thing.binding.builder.ThingBuilder;
 import org.openhab.core.thing.binding.builder.ThingStatusInfoBuilder;
+
+import com.google.gson.Gson;
 
 /**
  *
@@ -81,6 +87,8 @@ public class OnectaBridgeHandlerTest {
 
         thingConfiguration.setProperties(bridgeProperties);
         lenient().when(bridgeMock.getConfiguration()).thenReturn(thingConfiguration);
+
+        lenient().when(onectaConnectionClientMock.getUnits()).thenReturn(new Units(List.of()));
 
         handler = new OnectaBridgeHandler(bridgeMock, onectaConnectionClientMock);
         handler.setCallback(callbackMock);
@@ -178,20 +186,41 @@ public class OnectaBridgeHandlerTest {
         verify(callbackMock).statusUpdated(eq(bridgeMock), argThat(info -> info.getStatus() == ThingStatus.ONLINE));
     }
 
-    @Test
-    public void cancelledPollingDoesNotChangeTheStatus() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    public void pollOfAStoppedHandlerDoesNotPublishItsResult(boolean successful) throws Exception {
         doAnswer(invocation -> {
-            Thread.currentThread().interrupt();
-            throw new DaikinCommunicationException("interrupted");
+            handler.dispose();
+            if (!successful) {
+                throw new DaikinCommunicationException("interrupted");
+            }
+            return null;
         }).when(onectaConnectionClientMock).refreshUnitsData();
 
-        try {
-            pollDevices();
-        } finally {
-            Thread.interrupted();
-        }
+        pollDevices();
 
         verifyNoInteractions(callbackMock);
+    }
+
+    @Test
+    public void unitsAreListedInTheProperties() throws Exception {
+        Bridge bridge = BridgeBuilder.create(THING_TYPE_BRIDGE, "account")
+                .withProperties(Map.of("removed", "Former unit", "thingTypeVersion", "1")).build();
+        handler = new OnectaBridgeHandler(bridge, onectaConnectionClientMock);
+        handler.setCallback(callbackMock);
+        when(onectaConnectionClientMock.getUnits()).thenReturn(new Units(List.of(unit("""
+                {"_id":"1","managementPoints":[
+                  {"managementPointType":"gateway","name":{"value":"Gateway"}},
+                  {"managementPointType":"climateControl","name":{"value":"Kitchen"}}]}"""), unit("{}"))));
+
+        pollDevices();
+
+        assertEquals(Map.of("1", "Kitchen (gateway, climate-control)", "thingTypeVersion", "1"),
+                bridge.getProperties());
+    }
+
+    private static Unit unit(String json) {
+        return Objects.requireNonNull(new Gson().fromJson(json, Unit.class));
     }
 
     @Test
@@ -204,6 +233,7 @@ public class OnectaBridgeHandlerTest {
 
         handler.onAccountPaired();
 
+        verify(onectaConnectionClientMock).resetRateLimit();
         verify(onectaConnectionClientMock, timeout(5000).times(2)).refreshUnitsData();
     }
 
@@ -269,14 +299,8 @@ public class OnectaBridgeHandlerTest {
         verify(callbackMock).statusUpdated(eq(bridgeMock), argThat(info -> info.getStatus() == ThingStatus.REMOVED));
     }
 
-    private void pollDevices() throws Exception {
-        Method pollDevices = OnectaBridgeHandler.class.getDeclaredMethod("pollDevices");
-        pollDevices.setAccessible(true);
-        try {
-            pollDevices.invoke(handler);
-        } catch (InvocationTargetException e) {
-            fail("pollDevices must not throw, otherwise the polling job stops", e.getCause());
-        }
+    private void pollDevices() {
+        assertDoesNotThrow(() -> handler.pollDevices(0), "otherwise the polling job stops");
     }
 
     private List<Thing> childThings(ThingStatus status) {

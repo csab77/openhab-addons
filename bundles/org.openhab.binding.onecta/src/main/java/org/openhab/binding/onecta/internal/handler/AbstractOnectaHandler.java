@@ -13,9 +13,7 @@
 package org.openhab.binding.onecta.internal.handler;
 
 import java.time.Duration;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
@@ -135,6 +133,13 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
         }
     }
 
+    /**
+     * @return whether the thing was neither disposed nor initialized again while a command was sent
+     */
+    private boolean isCurrent(DataTransportService data) {
+        return data.equals(dataTransportService);
+    }
+
     private boolean isBridgeOnline() {
         Bridge bridge = getBridge();
         return bridge != null && bridge.getStatus() == ThingStatus.ONLINE;
@@ -152,6 +157,10 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
         data.refreshUnit();
         if (!data.isAvailable()) {
             updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.unknown-unit-id");
+            return;
+        }
+        if (!data.isConnected()) {
+            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, "@text/offline.unit-not-connected");
             return;
         }
         updateStatus(ThingStatus.ONLINE);
@@ -224,14 +233,16 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
         beginCommand();
         try {
             sendCommand(data, channelUID.getId(), command);
-            if (isBridgeOnline()) {
+            if (isCurrent(data) && isBridgeOnline() && data.isConnected()) {
                 updateStatus(ThingStatus.ONLINE);
             }
         } catch (DaikinCommandRejectedException e) {
             logger.warn("Cannot execute the command {} for {}: {}", command, channelUID, e.getMessage());
         } catch (DaikinCommunicationException e) {
             logger.debug("Failed to send the command {} for {}", command, channelUID, e);
-            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
+            if (isCurrent(data)) {
+                updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
+            }
         } finally {
             endCommand();
         }
@@ -325,22 +336,27 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
 
     /**
      * @param weekly the consumption of the days of the last week, followed by those of the current week
+     * @param receivedAt the time at which the data was received
      */
-    protected static State getCurrentDayConsumption(Float @Nullable [] weekly) {
-        int index = 7 + LocalDate.now(ZoneId.systemDefault()).getDayOfWeek().getValue() - 1;
+    protected static State getCurrentDayConsumption(Float @Nullable [] weekly, @Nullable LocalDateTime receivedAt) {
+        if (receivedAt == null) {
+            return UnDefType.UNDEF;
+        }
+        int index = 7 + receivedAt.getDayOfWeek().getValue() - 1;
         return weekly == null || weekly.length <= index ? UnDefType.UNDEF
                 : TypeHandler.quantityType(weekly[index], Units.KILOWATT_HOUR);
     }
 
     /**
      * @param monthly the consumption of the months of the last year, followed by those of the current year
+     * @param receivedAt the time at which the data was received
      */
-    protected static State getCurrentYearConsumption(Float @Nullable [] monthly) {
-        if (monthly == null || monthly.length < 24) {
+    protected static State getCurrentYearConsumption(Float @Nullable [] monthly, @Nullable LocalDateTime receivedAt) {
+        if (monthly == null || monthly.length < 24 || receivedAt == null) {
             return UnDefType.UNDEF;
         }
         double total = 0;
-        if (!isFirst2HoursOfYear()) {
+        if (!isFirst2HoursOfYear(receivedAt)) {
             for (int i = 12; i < 24; i++) {
                 Float consumption = monthly[i];
                 if (consumption != null) {
@@ -351,9 +367,8 @@ public abstract class AbstractOnectaHandler extends BaseThingHandler {
         return new QuantityType<>(Math.round(total * 10) / 10D, Units.KILOWATT_HOUR);
     }
 
-    private static boolean isFirst2HoursOfYear() {
-        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
-        return now.getDayOfYear() == 1 && now.getHour() < 2;
+    private static boolean isFirst2HoursOfYear(LocalDateTime dateTime) {
+        return dateTime.getDayOfYear() == 1 && dateTime.getHour() < 2;
     }
 
     /**

@@ -34,7 +34,7 @@ Onecta requires each user to register a personal application, see [Pairing the A
 |-------------------|---------|-------------------------------------------------|---------|----------|----------|
 | `refreshInterval` | integer | Time between two polls in seconds, at least 450 | 600     | no       | no       |
 
-Onecta allows 200 requests per day for each account.
+Onecta allows 200 requests per day for each application registered in the developer portal.
 Polls and commands both count, and some commands need more than one request.
 With the default interval, polling uses 144 requests per day.
 If the limit is exceeded, the account goes `OFFLINE` and the binding sends no requests until Onecta accepts them again.
@@ -43,10 +43,10 @@ The properties of the `account` Bridge list the available units with their IDs, 
 
 ### `climate-control`, `domestic-hot-water-tank` and `gateway`
 
-| Name           | Type    | Description                                                                                    | Default | Required | Advanced |
-|----------------|---------|------------------------------------------------------------------------------------------------|---------|----------|----------|
-| `unitID`       | text    | ID of the unit, see the properties of the `account` Bridge                                     | N/A     | yes      | no       |
-| `refreshDelay` | integer | Seconds after a command in which a poll may return the old value, at least 5 (not for `gateway`) | 15    | no       | no       |
+| Name           | Type    | Description                                                                                      | Default | Required | Advanced |
+|----------------|---------|--------------------------------------------------------------------------------------------------|---------|----------|----------|
+| `unitID`       | text    | ID of the unit, see the properties of the `account` Bridge                                       | N/A     | yes      | no       |
+| `refreshDelay` | integer | Seconds after a command in which a poll may return the old value, at least 5 (not for `gateway`) | 15      | no       | no       |
 
 Onecta needs some time to process a command.
 A poll during this time still returns the old value and would reset the Item.
@@ -85,7 +85,7 @@ If a heat pump has several heating zones, the binding only supports the first on
 
 The setpoints refer to the current operation mode.
 Setpoints are rounded to the step size of the unit, and setpoints out of its range are rejected.
-Use an Item with the unit °C for `basic#set-leaving-water-offset`, because openHAB converts it like an absolute temperature.
+Use Items with the unit °C for `basic#set-leaving-water-offset` and `basic#setpoint-temp-step`, because openHAB converts them like absolute temperatures.
 
 ### Channels of `domestic-hot-water-tank`
 
@@ -182,7 +182,8 @@ Afterwards the Bridge connects right away and goes `ONLINE`.
 An existing pairing stays valid until the new one is completed.
 
 To use several Onecta accounts, create an `account` Bridge for each of them and pair them one after the other.
-Each Bridge stores its own tokens, which are deleted together with the Bridge.
+Each Bridge stores its own tokens.
+They are deleted together with the Bridge, unless it is defined in a `.things` file.
 
 The pages at `/onecta` do not require an openHAB login, so do not make them accessible from the internet without further protection.
 

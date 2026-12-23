@@ -19,6 +19,7 @@ import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstant
 import static org.openhab.binding.onecta.internal.constants.OnectaClimateControlConstants.*;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -296,12 +297,13 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
     public void modeCommandsAreSent() throws Exception {
         OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
 
-        sendCommand(handler, CHANNEL_AC_OPERATIONMODE, new StringType("DEHUMIDIFIER"));
+        sendCommand(handler, CHANNEL_AC_OPERATIONMODE, new StringType("FAN"));
         sendCommand(handler, CHANNEL_AC_FANSPEED, new StringType("LEVEL_3"));
 
-        verify(connectionClient).setCurrentOperationMode(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
-                Enums.OperationMode.DEHUMIDIFIER);
-        verify(connectionClient).setFanSpeed(UNIT_VERTICAL_SWING, CLIMATE_CONTROL, Enums.OperationMode.DEHUMIDIFIER,
+        verify(connectionClient).setCurrentOperationMode(UNIT_VERTICAL_SWING, CLIMATE_CONTROL, Enums.OperationMode.FAN);
+        verify(connectionClient).setFanMode(UNIT_VERTICAL_SWING, CLIMATE_CONTROL, Enums.OperationMode.FAN,
+                Enums.FanSpeed.LEVEL_3);
+        verify(connectionClient).setFanLevel(UNIT_VERTICAL_SWING, CLIMATE_CONTROL, Enums.OperationMode.FAN,
                 Enums.FanSpeed.LEVEL_3);
     }
 
@@ -596,6 +598,95 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
 
         verify(connectionClient).setCurrentTemperatureRoomSet(UNIT_VERTICAL_SWING, CLIMATE_CONTROL,
                 Enums.OperationMode.COLD, 22f);
+    }
+
+    @Test
+    public void unsupportedFanLevelIsRejectedAsAWhole() throws Exception {
+        JsonObject unit = readUnit(UNIT_VERTICAL_SWING);
+        fanSettings(unit, "cooling").getAsJsonObject("fanSpeed").getAsJsonObject("modes").getAsJsonObject("fixed")
+                .addProperty("maxValue", 3);
+        OnectaDeviceHandler handler = createInitializedHandler(unit);
+
+        sendCommand(handler, CHANNEL_AC_FANSPEED, new StringType("LEVEL_4"));
+        verify(connectionClient, never()).setFanMode(any(), any(), any(), any());
+        assertEquals(new StringType("AUTO"), updatedStates().get(CHANNEL_AC_FANSPEED));
+
+        sendCommand(handler, CHANNEL_AC_FANSPEED, new StringType("LEVEL_3"));
+        verify(connectionClient).setFanLevel(any(), any(), any(), any());
+        assertEquals(new StringType("LEVEL_3"), updatedStates().get(CHANNEL_AC_FANSPEED));
+    }
+
+    @Test
+    public void unsupportedFanModeIsRejected() throws Exception {
+        OnectaDeviceHandler handler = createInitializedHandler(unitWithOperationMode(UNIT_VERTICAL_SWING, "dry"));
+
+        sendCommand(handler, CHANNEL_AC_FANSPEED, new StringType("LEVEL_3"));
+        sendCommand(handler, CHANNEL_AC_FANSPEED, new StringType("SILENCE"));
+
+        verify(connectionClient, never()).setFanMode(any(), any(), any(), any());
+        assertEquals(new StringType("AUTO"), updatedStates().get(CHANNEL_AC_FANSPEED));
+    }
+
+    @Test
+    public void failedFanLevelLeavesTheAcceptedFanMode() throws Exception {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+        doThrow(new DaikinCommunicationException("no route")).when(connectionClient).setFanLevel(any(), any(), any(),
+                any());
+
+        sendCommand(handler, CHANNEL_AC_FANSPEED, new StringType("LEVEL_5"));
+
+        // the level of the unit for the fixed mode
+        assertEquals(new StringType("LEVEL_3"), updatedStates().get(CHANNEL_AC_FANSPEED));
+    }
+
+    @Test
+    public void unitWithoutCloudConnectionIsOffline() throws Exception {
+        JsonObject unit = readUnit(UNIT_VERTICAL_SWING);
+        unit.getAsJsonObject("isCloudConnectionUp").addProperty("value", false);
+        OnectaDeviceHandler handler = createInitializedHandler(unit);
+        assertEquals(ThingStatusDetail.COMMUNICATION_ERROR, lastStatusDetail());
+        assertTrue(updatedStates().isEmpty(), "the data is outdated");
+
+        sendCommand(handler, CHANNEL_AC_POWER, OnOffType.ON);
+        assertEquals(ThingStatusDetail.COMMUNICATION_ERROR, lastStatusDetail());
+
+        unit.remove("isCloudConnectionUp");
+        unitReports(unit);
+        handler.refreshDevice();
+        assertEquals(ThingStatus.ONLINE, lastStatus());
+        assertFalse(updatedStates().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    public void commandOfAFormerConfigurationDoesNotChangeTheStatus(boolean successful) throws Exception {
+        OnectaDeviceHandler handler = createHandlerForUnit(UNIT_VERTICAL_SWING);
+        doAnswer(invocation -> {
+            thing.getConfiguration().put(CONFIG_PAR_UNITID, "");
+            handler.thingUpdated(thing);
+            if (!successful) {
+                throw new DaikinCommunicationException("no route");
+            }
+            return null;
+        }).when(connectionClient).setPowerOnOff(any(), any(), any());
+
+        sendCommand(handler, CHANNEL_AC_POWER, OnOffType.ON);
+
+        assertEquals(ThingStatusDetail.CONFIGURATION_ERROR, lastStatusDetail());
+    }
+
+    @Test
+    public void currentDayIsTheDayTheDataWasReceived() {
+        Float[] weekly = new Float[14];
+        for (int i = 0; i < weekly.length; i++) {
+            weekly[i] = (float) i;
+        }
+
+        assertEquals(new QuantityType<>("7 kWh"),
+                AbstractOnectaHandler.getCurrentDayConsumption(weekly, LocalDateTime.of(2026, 12, 21, 0, 0)));
+        assertEquals(new QuantityType<>("13 kWh"),
+                AbstractOnectaHandler.getCurrentDayConsumption(weekly, LocalDateTime.of(2026, 12, 27, 23, 59)));
+        assertEquals(UnDefType.UNDEF, AbstractOnectaHandler.getCurrentDayConsumption(weekly, null));
     }
 
     @Test

@@ -13,9 +13,12 @@
 package org.openhab.binding.onecta.internal.handler;
 
 import static org.openhab.binding.onecta.internal.config.OnectaAccountConfiguration.MIN_REFRESH_INTERVAL;
+import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.DISCOVERABLE_THING_TYPES;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -48,9 +51,14 @@ import org.slf4j.LoggerFactory;
  */
 @NonNullByDefault
 public class OnectaBridgeHandler extends BaseBridgeHandler {
+    // set by the framework
+    private static final String PROPERTY_THING_TYPE_VERSION = "thingTypeVersion";
+
     private final Logger logger = LoggerFactory.getLogger(OnectaBridgeHandler.class);
 
     private @Nullable ScheduledFuture<?> pollingJob;
+    // incremented when the polling is stopped, so that a poll that is still running does not publish its result
+    private volatile int pollingGeneration;
 
     private final OnectaConnectionClient onectaConnectionClient;
     private volatile @Nullable Runnable unitsListener;
@@ -103,6 +111,7 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
      * Connects right after the account was paired, instead of waiting for the next poll.
      */
     public synchronized void onAccountPaired() {
+        onectaConnectionClient.resetRateLimit();
         if (pollingJob != null) {
             stopPolling();
             startPolling();
@@ -110,11 +119,13 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
     }
 
     private synchronized void startPolling() {
-        pollingJob = scheduler.scheduleWithFixedDelay(this::pollDevices, 0,
+        int generation = pollingGeneration;
+        pollingJob = scheduler.scheduleWithFixedDelay(() -> pollDevices(generation), 0,
                 getConfigAs(OnectaAccountConfiguration.class).refreshInterval, TimeUnit.SECONDS);
     }
 
     private synchronized void stopPolling() {
+        pollingGeneration++;
         ScheduledFuture<?> pollingJob = this.pollingJob;
         if (pollingJob != null) {
             pollingJob.cancel(true);
@@ -128,36 +139,36 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
         super.handleRemoval();
     }
 
-    private void pollDevices() {
+    void pollDevices(int generation) {
         logger.debug("pollDevices.");
 
         try {
             onectaConnectionClient.refreshUnitsData();
         } catch (DaikinCommunicationForbiddenException e) {
             logger.debug("The Onecta account is not authorized", e);
-            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.account-not-authorized");
+            setOffline(generation, ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.account-not-authorized");
             return;
         } catch (DaikinRateLimitException e) {
             logger.debug("The Onecta units were not refreshed: {}", e.getMessage());
-            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR,
+            setOffline(generation, ThingStatusDetail.COMMUNICATION_ERROR,
                     "@text/offline.rate-limit-exceeded [\"" + e.getRetryAfterMinutes() + "\"]");
             return;
         } catch (DaikinCommunicationException e) {
-            if (Thread.currentThread().isInterrupted()) {
-                logger.debug("Polling was cancelled");
-                return;
-            }
             logger.debug("Failed to refresh the Onecta units", e);
-            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
+            setOffline(generation, ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
             return;
         } catch (RuntimeException e) {
             // must not escape, otherwise the scheduler silently stops polling
             logger.warn("Unexpected error while refreshing the Onecta units: {}", e.getMessage());
             logger.debug("Unexpected error while refreshing the Onecta units", e);
-            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
+            setOffline(generation, ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
+            return;
+        }
+        if (generation != pollingGeneration) {
             return;
         }
         updateStatus(ThingStatus.ONLINE);
+        updateUnitProperties();
 
         Runnable unitsListener = this.unitsListener;
         if (unitsListener != null) {
@@ -178,6 +189,32 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
                 }
             }
         }
+    }
+
+    private void setOffline(int generation, ThingStatusDetail detail, @Nullable String description) {
+        if (generation == pollingGeneration) {
+            updateStatus(detail, description);
+        }
+    }
+
+    /**
+     * Lists the units with the types of their things, because textual configurations need the IDs.
+     */
+    private void updateUnitProperties() {
+        Map<String, String> unitProperties = new HashMap<>();
+        for (Unit unit : getUnits()) {
+            String unitId = unit.getId();
+            if (unitId != null && !unitId.isBlank()) {
+                List<String> thingTypes = DISCOVERABLE_THING_TYPES.entrySet().stream()
+                        .filter(entry -> unit.findManagementPointsByType(entry.getKey().getValue()) != null)
+                        .map(entry -> entry.getValue().getId()).toList();
+                unitProperties.put(unitId, unit.getDisplayName() + " (" + String.join(", ", thingTypes) + ")");
+            }
+        }
+        // units that were removed from the account
+        editProperties().keySet().stream().filter(name -> !unitProperties.containsKey(name))
+                .filter(name -> !PROPERTY_THING_TYPE_VERSION.equals(name)).forEach(name -> updateProperty(name, null));
+        updateProperties(unitProperties);
     }
 
     @Override

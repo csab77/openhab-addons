@@ -610,7 +610,7 @@
 		<category>Switch</category>
 		<tags>
 			<point>Switch</point>
-			<property>Power</property>
+			<property>Mode</property>
 		</tags>
 	</channel-type>
 

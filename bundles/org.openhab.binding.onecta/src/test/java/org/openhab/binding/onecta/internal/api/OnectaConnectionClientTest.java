@@ -153,30 +153,21 @@ public class OnectaConnectionClientTest {
     }
 
     @Test
-    public void fixedFanSpeedNeedsTwoRequests() throws Exception {
-        respondWith(204, "");
-        respondWith(204, "");
-
-        client.setFanSpeed("1", "climateControl", Enums.OperationMode.COLD, Enums.FanSpeed.LEVEL_3);
-
-        assertEquals(List.of(fanControl("\"fixed\"", "cooling/fanSpeed/currentMode"),
-                fanControl("3", "cooling/fanSpeed/modes/fixed")), sentCommands());
-    }
-
-    @Test
-    public void otherCommandsNeedOneRequest() throws Exception {
-        for (int i = 0; i < 5; i++) {
+    public void commandsAreSentToTheirCharacteristics() throws Exception {
+        for (int i = 0; i < 6; i++) {
             respondWith(204, "");
         }
 
-        client.setFanSpeed("1", "climateControl", Enums.OperationMode.COLD, Enums.FanSpeed.AUTO);
+        client.setFanMode("1", "climateControl", Enums.OperationMode.COLD, Enums.FanSpeed.LEVEL_3);
+        client.setFanLevel("1", "climateControl", Enums.OperationMode.COLD, Enums.FanSpeed.LEVEL_3);
         client.setCurrentFanDirectionHor("1", "climateControl", Enums.OperationMode.HEAT, Enums.FanMovementHor.SWING);
         client.setCurrentFanDirectionVer("1", "climateControl", Enums.OperationMode.HEAT, Enums.FanMovementVer.STOPPED);
         client.setCurrentOperationMode("1", "climateControl", Enums.OperationMode.HEAT);
         client.setEconoMode("1", "climateControl", Enums.OnOff.ON);
 
         assertEquals(
-                List.of(fanControl("\"auto\"", "cooling/fanSpeed/currentMode"),
+                List.of(fanControl("\"fixed\"", "cooling/fanSpeed/currentMode"),
+                        fanControl("3", "cooling/fanSpeed/modes/fixed"),
                         fanControl("\"swing\"", "heating/fanDirection/horizontal/currentMode"),
                         fanControl("\"stop\"", "heating/fanDirection/vertical/currentMode"),
                         "PATCH operationMode {\"value\":\"heating\"}", "PATCH econoMode {\"value\":\"on\"}"),
@@ -314,6 +305,18 @@ public class OnectaConnectionClientTest {
         nanoTime.addAndGet(TimeUnit.SECONDS.toNanos(1));
 
         client.refreshUnitsData();
+    }
+
+    @Test
+    public void resetRateLimitAllowsRequestsImmediately() throws Exception {
+        responses.add(new ServerResponse(429, "", "3600"));
+        respondWith(200, "[{\"_id\":\"1\"}]");
+        assertThrows(DaikinRateLimitException.class, client::refreshUnitsData);
+
+        client.resetRateLimit();
+        client.refreshUnitsData();
+
+        assertEquals(List.of("1"), unitIds(client));
     }
 
     @Test

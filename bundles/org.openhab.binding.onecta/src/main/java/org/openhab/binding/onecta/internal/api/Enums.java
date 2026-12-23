@@ -17,8 +17,6 @@ import java.util.Objects;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * The values used by the Onecta API and their names in openHAB.
@@ -30,8 +28,6 @@ import org.slf4j.LoggerFactory;
  */
 @NonNullByDefault
 public class Enums {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(Enums.class);
 
     private interface ApiValue {
         String getValue();
@@ -46,7 +42,6 @@ public class Enums {
                 return constant;
             }
         }
-        LOGGER.debug("Unexpected {} value \"{}\"", type.getSimpleName(), value);
         return null;
     }
 

@@ -239,7 +239,7 @@ public class DataTransportServiceTest {
                 Enums.OperationMode.AUTO);
 
         dataTransportService.setFanSpeed(Enums.FanSpeed.LEVEL_3);
-        verify(onectaConnectionClientMock).setFanSpeed(unitId, managementPoint.getValue(), Enums.OperationMode.AUTO,
+        verify(onectaConnectionClientMock).setFanLevel(unitId, managementPoint.getValue(), Enums.OperationMode.AUTO,
                 Enums.FanSpeed.LEVEL_3);
 
         dataTransportService.setPowerOnOff(Enums.OnOff.OFF);

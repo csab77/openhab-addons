@@ -95,12 +95,12 @@ public class OnectaDeviceHandler extends AbstractOnectaHandler {
 
         // calculate current day and year energy consumption
         consumer.accept(CHANNEL_AC_ENERGY_HEATING_CURRENT_DAY,
-                getCurrentDayConsumption(data.getConsumptionHeatingWeek()));
+                getCurrentDayConsumption(data.getConsumptionHeatingWeek(), data.getReceivedAt()));
         consumer.accept(CHANNEL_AC_ENERGY_HEATING_CURRENT_YEAR,
-                getCurrentYearConsumption(data.getConsumptionHeatingMonth()));
+                getCurrentYearConsumption(data.getConsumptionHeatingMonth(), data.getReceivedAt()));
         consumer.accept(CHANNEL_AC_ENERGY_COOLING_CURRENT_DAY,
-                getCurrentDayConsumption(data.getConsumptionCoolingWeek()));
+                getCurrentDayConsumption(data.getConsumptionCoolingWeek(), data.getReceivedAt()));
         consumer.accept(CHANNEL_AC_ENERGY_COOLING_CURRENT_YEAR,
-                getCurrentYearConsumption(data.getConsumptionCoolingMonth()));
+                getCurrentYearConsumption(data.getConsumptionCoolingMonth(), data.getReceivedAt()));
     }
 }

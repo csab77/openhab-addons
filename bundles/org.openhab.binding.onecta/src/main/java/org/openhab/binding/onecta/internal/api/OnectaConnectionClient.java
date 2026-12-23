@@ -120,6 +120,14 @@ public class OnectaConnectionClient {
         tokenRefresher.release(serviceHandle);
     }
 
+    /**
+     * Ends the waiting time after an exceeded rate limit, because the limit applies to the application that was used
+     * for the pairing.
+     */
+    public void resetRateLimit() {
+        blockedUntil = null;
+    }
+
     public void refreshUnitsData() throws DaikinCommunicationException {
         long polledAt = nanoTime.getAsLong();
         String responseBody = send(HttpMethod.GET, getBaseUrl(""), null);
@@ -312,13 +320,19 @@ public class OnectaConnectionClient {
                 getTemperatureHotWaterControlCommand(value, currentMode));
     }
 
-    public void setFanSpeed(String unitId, String embeddedId, Enums.OperationMode currentMode, Enums.FanSpeed fanspeed)
+    public void setFanMode(String unitId, String embeddedId, Enums.OperationMode currentMode, Enums.FanSpeed fanSpeed)
             throws DaikinCommunicationException {
-        logger.debug("setFanSpeed : {}, {}, {}", unitId, embeddedId, currentMode.getValue());
-        sendCommand(getTFanControlUrl(unitId, embeddedId), getTFanSpeedCurrentCommand(currentMode, fanspeed));
-        if (Enums.FanSpeed.MODE_FIXED.equals(fanspeed.getValueMode())) {
-            sendCommand(getTFanControlUrl(unitId, embeddedId), getTFanSpeedFixedCommand(currentMode, fanspeed));
-        }
+        logger.debug("setFanMode : {}, {}, {}, {}", unitId, embeddedId, currentMode, fanSpeed);
+        sendCommand(getTFanControlUrl(unitId, embeddedId), getTFanSpeedCurrentCommand(currentMode, fanSpeed));
+    }
+
+    /**
+     * Sets the level that is used while the fan mode is fixed.
+     */
+    public void setFanLevel(String unitId, String embeddedId, Enums.OperationMode currentMode, Enums.FanSpeed fanSpeed)
+            throws DaikinCommunicationException {
+        logger.debug("setFanLevel : {}, {}, {}, {}", unitId, embeddedId, currentMode, fanSpeed);
+        sendCommand(getTFanControlUrl(unitId, embeddedId), getTFanSpeedFixedCommand(currentMode, fanSpeed));
     }
 
     public void setCurrentFanDirectionHor(String unitId, String embeddedId, Enums.OperationMode currentMode,

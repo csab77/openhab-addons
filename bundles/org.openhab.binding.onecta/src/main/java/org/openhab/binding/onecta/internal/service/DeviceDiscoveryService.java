@@ -15,11 +15,9 @@ package org.openhab.binding.onecta.internal.service;
 import static org.openhab.binding.onecta.internal.api.Enums.ManagementPoint;
 import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.*;
 
-import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.onecta.internal.OnectaTranslationProvider;
@@ -48,15 +46,11 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
     private final Logger logger = LoggerFactory.getLogger(DeviceDiscoveryService.class);
     private static final int TIMEOUT_SECONDS = 10;
     private final OnectaTranslationProvider translationProvider;
-    private final Map<ManagementPoint, ThingTypeUID> discoveryMap = new EnumMap<>(ManagementPoint.class);
 
     @Activate
     public DeviceDiscoveryService(@Reference OnectaTranslationProvider translationProvider) {
-        super(OnectaBridgeHandler.class, DISCOVERABLE_THING_TYPES, TIMEOUT_SECONDS);
+        super(OnectaBridgeHandler.class, Set.copyOf(DISCOVERABLE_THING_TYPES.values()), TIMEOUT_SECONDS);
         this.translationProvider = translationProvider;
-        discoveryMap.put(ManagementPoint.CLIMATECONTROL, THING_TYPE_CLIMATECONTROL);
-        discoveryMap.put(ManagementPoint.GATEWAY, THING_TYPE_GATEWAY);
-        discoveryMap.put(ManagementPoint.WATERTANK, THING_TYPE_WATERTANK);
     }
 
     @Override
@@ -95,15 +89,13 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
             logger.debug("Ignoring a unit without an ID");
             return;
         }
-        List<String> discoveredThings = new ArrayList<>();
-        String unitName = getUnitName(unit);
+        String unitName = unit.getDisplayName();
 
-        for (Map.Entry<ManagementPoint, ThingTypeUID> entry : discoveryMap.entrySet()) {
+        for (Map.Entry<ManagementPoint, ThingTypeUID> entry : DISCOVERABLE_THING_TYPES.entrySet()) {
             ManagementPoint onectaManagementPoint = entry.getKey();
             ThingTypeUID thingTypeUID = entry.getValue();
 
             if (unit.findManagementPointsByType(onectaManagementPoint.getValue()) != null) {
-                discoveredThings.add(thingTypeUID.getId());
                 ThingUID bridgeUID = this.thingHandler.getThing().getUID();
                 Map<String, Object> properties = new LinkedHashMap<>();
                 properties.put(CONFIG_PAR_UNITID, unitId);
@@ -112,7 +104,8 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
                 DiscoveryResult discoveryResult = DiscoveryResultBuilder.create(thingUID).withProperties(properties)
                         .withRepresentationProperty(CONFIG_PAR_UNITID).withBridge(bridgeUID)
                         .withLabel(translationProvider.getText("discovery.found.thing.inbox",
-                                onectaManagementPoint.getValue(), unitName))
+                                translationProvider.getText("thing-type.onecta." + thingTypeUID.getId() + ".label"),
+                                unitName))
                         .build();
 
                 thingDiscovered(discoveryResult);
@@ -120,28 +113,6 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
                         unitName, unitId);
             }
         }
-
-        thingHandler.getThing().setProperty(unitId, unitName + " (" + String.join(", ", discoveredThings) + ")");
-    }
-
-    /**
-     * Units without a climateControl management point, like the Daikin Home Hub, are named after the first
-     * management point that has a name.
-     */
-    private String getUnitName(Unit unit) {
-        String unitId = unit.getId();
-        var climateControl = unit.findManagementPointsByType(ManagementPoint.CLIMATECONTROL.getValue());
-        if (climateControl != null) {
-            String name = climateControl.getNameValue();
-            return name != null && !name.isEmpty() ? name : unitId;
-        }
-        for (var managementPoint : unit.getManagementPoints()) {
-            String name = managementPoint == null ? null : managementPoint.getNameValue();
-            if (name != null && !name.isEmpty()) {
-                return name;
-            }
-        }
-        return unitId;
     }
 
     @Override
