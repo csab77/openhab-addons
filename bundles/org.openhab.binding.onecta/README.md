@@ -14,6 +14,7 @@ After pairing the account, the binding discovers all units of the account.
 | `domestic-hot-water-tank` | Thing  | Domestic hot water tank of a heat pump                           |
 
 A unit usually consists of several Things, which share the same unit ID.
+Units connected through Daikin Home Controls (EKRACPUR1PA) or the Daikin HomeHub (EKRHH) cannot be controlled, because Onecta does not support these gateways for other applications.
 
 ## Discovery
 
@@ -37,6 +38,7 @@ Onecta requires each user to register a personal application, see [Pairing the A
 Onecta allows 200 requests per day for each application registered in the developer portal.
 Polls and commands both count, and some commands need more than one request.
 With the default interval, polling uses 144 requests per day.
+Daikin also recommends not to start and stop the compressor more often than every 10 minutes, so avoid Rules that switch a unit frequently.
 If the limit is exceeded, the account goes `OFFLINE` and the binding sends no requests until Onecta accepts them again.
 
 The properties of the `account` Bridge list the available units with their IDs, names and types.
@@ -147,6 +149,7 @@ For cooling, replace `heating` with `cooling` in the names of the group and of t
 1. Create an `account` Bridge in openHAB, either in the UI or in a Things file.
 1. Register in the [Daikin Developer Portal](https://developer.cloud.daikineurope.com/login) and create an application there.
 
+Select `Onecta OIDC` as auth strategy.
 The application needs the redirect URI `https://<your openHAB address>/onecta/result`.
 It has to use `https`, and Onecta does not accept `localhost`.
 The following addresses are possible, for example:
@@ -157,6 +160,8 @@ The following addresses are possible, for example:
 - `https://home.myopenhab.org/onecta/result`
 
 The portal provides a client ID and a client secret for the application.
+It shows the client secret only once, so store it safely.
+By default, the portal allows only one application per developer account.
 
 ### Pairing
 
