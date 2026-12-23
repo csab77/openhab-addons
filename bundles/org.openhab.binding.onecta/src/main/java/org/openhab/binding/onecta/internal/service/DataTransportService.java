@@ -19,8 +19,6 @@ import org.openhab.binding.onecta.internal.api.Enums;
 import org.openhab.binding.onecta.internal.api.OnectaConnectionClient;
 import org.openhab.binding.onecta.internal.api.dto.units.*;
 
-import com.google.gson.JsonObject;
-
 /**
  *
  * This class is responsible for storing and interpreting the per-unit data obtained from the OnectaConnectionClient.
@@ -33,7 +31,6 @@ public class DataTransportService {
     private String unitId;
     private Enums.ManagementPoint managementPointType;
     private Unit unit;
-    private JsonObject rawData;
     private OnectaConnectionClient onectaConnectionClient;
 
     public DataTransportService(String unitId, Enums.ManagementPoint managementPointType,
@@ -46,11 +43,6 @@ public class DataTransportService {
 
     public void refreshUnit() {
         this.unit = onectaConnectionClient.getUnit(unitId);
-        this.rawData = onectaConnectionClient.getRawData(unitId);
-    }
-
-    public JsonObject getRawData() {
-        return rawData;
     }
 
     public Boolean isAvailable() {

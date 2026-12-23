@@ -20,6 +20,7 @@ import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.List;
 import java.util.Objects;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +51,7 @@ public class DataTransportServiceTest {
     private DataTransportService dataTransportService;
     private String jsonString;
     private static JsonArray rawData = new JsonArray();
-    private static Units onectaData = new Units();
+    private static Units onectaData = new Units(List.of());
 
     @Mock
     private OnectaConnectionClient onectaConnectionClientMock;
@@ -61,11 +62,7 @@ public class DataTransportServiceTest {
         jsonString = new String(Files.readAllBytes(Paths.get("src/test/resources/aircoUnits.json")),
                 StandardCharsets.UTF_8);
         rawData = JsonParser.parseString(jsonString).getAsJsonArray();
-        onectaData.getAll().clear();
-        for (int i = 0; i < rawData.size(); i++) {
-            onectaData.getAll()
-                    .add(Objects.requireNonNull(new Gson().fromJson(rawData.get(i).getAsJsonObject(), Unit.class)));
-        }
+        onectaData = new Units(List.of(new Gson().fromJson(jsonString, Unit[].class)));
     }
 
     @Test

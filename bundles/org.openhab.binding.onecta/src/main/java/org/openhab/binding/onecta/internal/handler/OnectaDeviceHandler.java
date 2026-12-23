@@ -286,10 +286,6 @@ public class OnectaDeviceHandler extends AbstractOnectaHandler {
         }
     }
 
-    private State getRawData() {
-        return TypeHandler.stringType(dataTransService.getRawData());
-    }
-
     private State getPowerOnOff() {
         return TypeHandler.onOffType(dataTransService.getPowerOnOff());
     }

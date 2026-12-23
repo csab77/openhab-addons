@@ -14,7 +14,7 @@ package org.openhab.binding.onecta.internal.api;
 
 import static org.openhab.binding.onecta.internal.api.OnectaProperties.*;
 
-import java.util.Objects;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -36,8 +36,8 @@ import org.openhab.binding.onecta.internal.exception.DaikinCommunicationForbidde
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.google.gson.*;
-import com.google.gson.JsonArray;
+import com.google.gson.Gson;
+import com.google.gson.JsonSyntaxException;
 
 import jakarta.ws.rs.core.MediaType;
 
@@ -54,8 +54,7 @@ public class OnectaConnectionClient {
     private static final String HTTPHEADER_X_API_KEY_VALUE = "xw6gvOtBHq5b1pyceadRp6rujSNSZdjx2AqT03iC";
     private static final Long REQUEST_TIMEOUT = 60L; // 60 seconds
 
-    private static JsonArray onectaCompleteJsonArrayData = new JsonArray();
-    private static Units onectaUnitsData = new Units();
+    private volatile Units units = new Units(List.of());
     private OnectaSignInClient onectaSignInClient;
     private OnectaConfiguration onectaConfiguration;
 
@@ -73,7 +72,7 @@ public class OnectaConnectionClient {
     }
 
     public Units getUnits() {
-        return onectaUnitsData;
+        return units;
     }
 
     public void restoreConnecton() throws DaikinCommunicationException {
@@ -178,12 +177,11 @@ public class OnectaConnectionClient {
         logger.trace("Response body: {}", responseString);
         if (response.getStatus() == HttpStatus.OK_200) {
             try {
-                onectaCompleteJsonArrayData = JsonParser.parseString(responseString).getAsJsonArray();
-                onectaUnitsData.getAll().clear();
-                for (int i = 0; i < onectaCompleteJsonArrayData.size(); i++) {
-                    onectaUnitsData.getAll().add(Objects.requireNonNull(
-                            new Gson().fromJson(onectaCompleteJsonArrayData.get(i).getAsJsonObject(), Unit.class)));
+                Unit[] receivedUnits = new Gson().fromJson(responseString, Unit[].class);
+                if (receivedUnits == null) {
+                    throw new DaikinCommunicationDataException("Empty response from Onecta received");
                 }
+                units = new Units(List.of(receivedUnits));
             } catch (JsonSyntaxException ex) {
                 logger.error("Response body: {}", responseString);
                 throw new DaikinCommunicationDataException(
@@ -196,19 +194,7 @@ public class OnectaConnectionClient {
     }
 
     public Unit getUnit(String unitId) {
-        return onectaUnitsData.findById(unitId);
-    }
-
-    public JsonObject getRawData(String unitId) {
-        JsonObject jsonObject = null;
-        for (int i = 0; i < onectaCompleteJsonArrayData.size(); i++) {
-            jsonObject = onectaCompleteJsonArrayData.get(i).getAsJsonObject();
-            if (jsonObject.get("id").getAsString().equals(unitId)) {
-                return jsonObject;
-            }
-        }
-
-        return new JsonObject();
+        return units.findById(unitId);
     }
 
     public void setPowerOnOff(String unitId, String embeddedId, Enums.OnOff value) {
