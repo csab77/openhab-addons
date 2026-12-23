@@ -55,6 +55,13 @@ public class ChannelsRefreshDelay {
         delayEnds.put(channel, nanoTime.getAsLong() + delayNanos);
     }
 
+    /**
+     * Ends the delay early, e.g. because the command failed.
+     */
+    public void remove(String channel) {
+        delayEnds.remove(channel);
+    }
+
     public boolean isDelayPassed(String channel) {
         Long delayEnd = delayEnds.get(channel);
         if (delayEnd == null) {

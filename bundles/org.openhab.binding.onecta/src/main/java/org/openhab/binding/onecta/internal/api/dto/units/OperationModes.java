@@ -29,7 +29,7 @@ public class OperationModes {
             return this.cooling;
         } else if (Enums.OperationMode.AUTO.equals(operationMode)) {
             return this.auto;
-        } else
-            return null;
+        }
+        return null;
     }
 }

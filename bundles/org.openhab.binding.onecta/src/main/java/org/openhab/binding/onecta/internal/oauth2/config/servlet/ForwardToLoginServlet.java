@@ -13,15 +13,12 @@
 package org.openhab.binding.onecta.internal.oauth2.config.servlet;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.onecta.internal.oauth2.auth.OAuthException;
 import org.openhab.binding.onecta.internal.oauth2.config.OAuthAuthorizationHandler;
-import org.openhab.binding.onecta.internal.oauth2.config.exception.NoOngoingAuthorizationException;
-import org.openhab.binding.onecta.internal.oauth2.config.exception.OngoingAuthorizationException;
 import org.openhab.core.thing.ThingRegistry;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
@@ -33,13 +30,14 @@ import org.slf4j.LoggerFactory;
 
 import jakarta.servlet.Servlet;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Servlet gathers and processes required information to perform an authorization with the Onecta service
- * and create a bridge afterwards. Required parameters are the client ID, client secret, an ID for the bridge and an
- * e-mail address. If the given parameters are valid, the browser is redirected to the Onecta service login. Otherwise,
+ * for an existing bridge. Required parameters are the client ID, client secret, redirect URI and the UID of the bridge.
+ * If the given parameters are valid, the browser is redirected to the Onecta service login. Otherwise,
  * the browser is redirected to the previous page with an according error message.
  *
  * @author Björn Lange - Initial Contribution
@@ -94,9 +92,14 @@ public final class ForwardToLoginServlet extends AbstractRedirectionServlet {
 
     @Override
     protected String getRedirectionDestination(HttpServletRequest request) {
+        if (!hasValidCsrfToken(request)) {
+            logger.debug("Request was not sent by the form of the binding.");
+            return getErrorRedirectionUrl(PairAccountServlet.INVALID_FORM_PARAMETER_NAME);
+        }
+
         String clientId = request.getParameter(CLIENT_ID_PARAMETER_NAME);
         String clientSecret = request.getParameter(CLIENT_SECRET_PARAMETER_NAME);
-        String requestUrl = request.getParameter(RETURN_URL_PARAMETER_NAME);
+        String redirectUri = request.getParameter(RETURN_URL_PARAMETER_NAME);
 
         if (clientId == null || clientId.isEmpty()) {
             logger.debug("Request is missing client ID.");
@@ -117,53 +120,26 @@ public final class ForwardToLoginServlet extends AbstractRedirectionServlet {
             return getErrorRedirectionUrl(PairAccountServlet.UNKNOWN_BRIDGE_PARAMETER_NAME);
         }
 
-        // Check this before the authorization begins, otherwise it would block all further attempts
-        if (requestUrl == null || requestUrl.isBlank()) {
+        if (redirectUri == null || redirectUri.isBlank()) {
             return getErrorRedirectionUrl(PairAccountServlet.MISSING_REQUEST_URL_PARAMETER_NAME);
         }
 
         try {
-            authorizationHandler.beginAuthorization(clientId, clientSecret, bridgeUid);
-        } catch (OngoingAuthorizationException e) {
-            logger.debug("Cannot begin new authorization process while another one is still running.");
-            return getErrorRedirectUrlWithExpiryTime(e.getOngoingAuthorizationExpiryTimestamp());
-        }
-
-        try {
-            return authorizationHandler.getAuthorizationUrl(deriveRedirectUri(requestUrl.strip()));
-        } catch (NoOngoingAuthorizationException e) {
-            logger.warn(
-                    "Failed to create authorization URL: There was no ongoing authorization although we just started one.");
-            return getErrorRedirectionUrl(PairAccountServlet.NO_ONGOING_AUTHORIZATION_IN_STEP2_PARAMETER_NAME);
+            return authorizationHandler.beginAuthorization(clientId, clientSecret, bridgeUid, redirectUri.strip());
         } catch (OAuthException e) {
             logger.warn("Failed to create authorization URL.", e);
             return getErrorRedirectionUrl(PairAccountServlet.FAILED_TO_DERIVE_REDIRECT_URL_PARAMETER_NAME);
         }
     }
 
-    private String getErrorRedirectUrlWithExpiryTime(@Nullable LocalDateTime ongoingAuthorizationExpiryTimestamp) {
-        if (ongoingAuthorizationExpiryTimestamp == null) {
-            return getErrorRedirectionUrl(
-                    PairAccountServlet.ONGOING_AUTHORIZATION_IN_STEP1_EXPIRES_IN_MINUTES_PARAMETER_NAME,
-                    PairAccountServlet.ONGOING_AUTHORIZATION_UNKNOWN_EXPIRY_TIME);
-        }
-
-        long minutesUntilExpiry = ChronoUnit.MINUTES.between(LocalDateTime.now(), ongoingAuthorizationExpiryTimestamp)
-                + 1;
-        return getErrorRedirectionUrl(
-                PairAccountServlet.ONGOING_AUTHORIZATION_IN_STEP1_EXPIRES_IN_MINUTES_PARAMETER_NAME,
-                Long.toString(minutesUntilExpiry));
+    private boolean hasValidCsrfToken(HttpServletRequest request) {
+        String token = request.getParameter(ServletUtil.CSRF_TOKEN_NAME);
+        Cookie[] cookies = request.getCookies();
+        return token != null && !token.isBlank() && cookies != null && Arrays.stream(cookies).anyMatch(
+                cookie -> ServletUtil.CSRF_TOKEN_NAME.equals(cookie.getName()) && token.equals(cookie.getValue()));
     }
 
     private String getErrorRedirectionUrl(String errorCode) {
-        return getErrorRedirectionUrl(errorCode, "true");
-    }
-
-    private String getErrorRedirectionUrl(String errorCode, String parameterValue) {
-        return "/onecta/pair?" + errorCode + "=" + parameterValue;
-    }
-
-    private String deriveRedirectUri(String requestUrl) {
-        return requestUrl.replace("forwardToLogin", "result");
+        return "/onecta/pair?" + errorCode + "=true";
     }
 }

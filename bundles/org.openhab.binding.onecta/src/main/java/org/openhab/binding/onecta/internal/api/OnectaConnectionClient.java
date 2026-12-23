@@ -14,11 +14,14 @@ package org.openhab.binding.onecta.internal.api;
 
 import static org.openhab.binding.onecta.internal.api.OnectaProperties.*;
 
+import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.LongSupplier;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -31,12 +34,13 @@ import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http.HttpMethod;
 import org.eclipse.jetty.http.HttpStatus;
 import org.openhab.binding.onecta.internal.api.dto.commands.CommandOnOf;
-import org.openhab.binding.onecta.internal.api.dto.commands.CommandTrueFalse;
 import org.openhab.binding.onecta.internal.api.dto.units.Unit;
 import org.openhab.binding.onecta.internal.api.dto.units.Units;
+import org.openhab.binding.onecta.internal.exception.DaikinCommandRejectedException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationDataException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationForbiddenException;
+import org.openhab.binding.onecta.internal.exception.DaikinRateLimitException;
 import org.openhab.binding.onecta.internal.oauth2.auth.OAuthException;
 import org.openhab.binding.onecta.internal.oauth2.auth.OAuthTokenRefresher;
 import org.openhab.binding.onecta.internal.oauth2.auth.TransientOAuthException;
@@ -57,19 +61,23 @@ import jakarta.ws.rs.core.MediaType;
 @NonNullByDefault
 public class OnectaConnectionClient {
 
-    private static final Logger logger = LoggerFactory.getLogger(OnectaConnectionClient.class);
-    private static final String HTTPHEADER_X_API_KEY = "x-api-key";
     private static final String HTTPHEADER_BEARER = "Bearer %s";
-    private static final String USER_AGENT_VALUE = "Daikin/1.6.1.4681 CFNetwork/1209 Darwin/20.2.0";
-    private static final String HTTPHEADER_X_API_KEY_VALUE = "xw6gvOtBHq5b1pyceadRp6rujSNSZdjx2AqT03iC";
+    private static final String HTTPHEADER_REMAINING_MINUTE = "X-RateLimit-Remaining-minute";
+    private static final String HTTPHEADER_REMAINING_DAY = "X-RateLimit-Remaining-day";
+    private static final Duration DEFAULT_RETRY_AFTER = Duration.ofMinutes(1);
     private static final long REQUEST_TIMEOUT = 60; // seconds
     private static final int MAX_ERROR_BODY_LENGTH = 200;
     private static final Gson GSON = new Gson();
+
+    private final Logger logger = LoggerFactory.getLogger(OnectaConnectionClient.class);
 
     private volatile Units units = new Units(List.of());
     private final HttpClient httpClient;
     private final OAuthTokenRefresher tokenRefresher;
     private final String serviceHandle;
+    private final LongSupplier nanoTime;
+    // set after Onecta reported that the rate limit is exceeded
+    private volatile @Nullable Long blockedUntil;
 
     /**
      * Creates a new {@link OnectaConnectionClient}.
@@ -79,9 +87,15 @@ public class OnectaConnectionClient {
      * @param serviceHandle OAuth service handle of the account this client is connected to.
      */
     public OnectaConnectionClient(HttpClient httpClient, OAuthTokenRefresher tokenRefresher, String serviceHandle) {
+        this(httpClient, tokenRefresher, serviceHandle, System::nanoTime);
+    }
+
+    OnectaConnectionClient(HttpClient httpClient, OAuthTokenRefresher tokenRefresher, String serviceHandle,
+            LongSupplier nanoTime) {
         this.httpClient = httpClient;
         this.tokenRefresher = tokenRefresher;
         this.serviceHandle = serviceHandle;
+        this.nanoTime = nanoTime;
     }
 
     public Units getUnits() {
@@ -95,6 +109,13 @@ public class OnectaConnectionClient {
         tokenRefresher.removeTokensFromStorage(serviceHandle);
     }
 
+    /**
+     * Releases the resources of the authorization. The tokens are kept.
+     */
+    public void close() {
+        tokenRefresher.release(serviceHandle);
+    }
+
     public void refreshUnitsData() throws DaikinCommunicationException {
         String responseBody = send(HttpMethod.GET, getBaseUrl(""), null);
         try {
@@ -102,7 +123,7 @@ public class OnectaConnectionClient {
             if (receivedUnits == null) {
                 throw new DaikinCommunicationDataException("Empty response from Onecta received");
             }
-            units = new Units(List.of(receivedUnits));
+            units = new Units(Arrays.asList(receivedUnits));
         } catch (JsonSyntaxException e) {
             throw new DaikinCommunicationDataException("Invalid JSON response from Onecta received", e);
         }
@@ -126,20 +147,27 @@ public class OnectaConnectionClient {
                 throw new DaikinCommunicationForbiddenException("Onecta rejected the refreshed access token");
             }
         }
-        if (!HttpStatus.isSuccess(response.status())) {
-            throw new DaikinCommunicationException("Onecta responded with HTTP status %d: %s"
-                    .formatted(response.status(), abbreviate(response.body())));
+        if (HttpStatus.isSuccess(response.status())) {
+            return response.body();
         }
-        return response.body();
+        if (response.status() == HttpStatus.TOO_MANY_REQUESTS_429) {
+            blockedUntil = nanoTime.getAsLong() + response.retryAfter().toNanos();
+            throw new DaikinRateLimitException(response.retryAfter());
+        }
+        String message = "Onecta responded with HTTP status %d: %s".formatted(response.status(),
+                abbreviate(response.body()));
+        if (method == HttpMethod.PATCH && HttpStatus.isClientError(response.status())) {
+            throw new DaikinCommandRejectedException(message);
+        }
+        throw new DaikinCommunicationException(message);
     }
 
     private Response sendOnce(HttpMethod method, String url, @Nullable String body)
             throws DaikinCommunicationException {
+        requireNotBlocked();
         String token = getToken();
         Request request = httpClient.newRequest(url).method(method)
-                .headers(headers -> headers.put(HttpHeader.AUTHORIZATION, String.format(HTTPHEADER_BEARER, token))
-                        .put(HttpHeader.USER_AGENT, USER_AGENT_VALUE)
-                        .put(HTTPHEADER_X_API_KEY, HTTPHEADER_X_API_KEY_VALUE))
+                .headers(headers -> headers.put(HttpHeader.AUTHORIZATION, String.format(HTTPHEADER_BEARER, token)))
                 .timeout(REQUEST_TIMEOUT, TimeUnit.SECONDS);
         if (body != null) {
             request.body(new StringRequestContent(MediaType.APPLICATION_JSON, body));
@@ -148,7 +176,10 @@ public class OnectaConnectionClient {
         try {
             ContentResponse response = request.send();
             logger.trace("Response {}: {}", response.getStatus(), response.getContentAsString());
-            return new Response(response.getStatus(), response.getContentAsString());
+            logger.debug("Remaining requests: {} this minute, {} today",
+                    response.getHeaders().get(HTTPHEADER_REMAINING_MINUTE),
+                    response.getHeaders().get(HTTPHEADER_REMAINING_DAY));
+            return new Response(response.getStatus(), response.getContentAsString(), getRetryAfter(response));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new DaikinCommunicationException("The request to Onecta was interrupted", e);
@@ -158,9 +189,32 @@ public class OnectaConnectionClient {
             // Jetty reports a 401 response without a WWW-Authenticate header as failure
             if (e.getCause() instanceof HttpResponseException responseException
                     && responseException.getResponse().getStatus() == HttpStatus.UNAUTHORIZED_401) {
-                return new Response(HttpStatus.UNAUTHORIZED_401, "");
+                return new Response(HttpStatus.UNAUTHORIZED_401, "", DEFAULT_RETRY_AFTER);
             }
             throw new DaikinCommunicationException("The request to Onecta failed: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Requests before the end of the waiting time would be rejected as well.
+     */
+    private void requireNotBlocked() throws DaikinRateLimitException {
+        Long blockedUntil = this.blockedUntil;
+        if (blockedUntil != null) {
+            long remaining = blockedUntil - nanoTime.getAsLong();
+            if (remaining > 0) {
+                throw new DaikinRateLimitException(Duration.ofNanos(remaining));
+            }
+            this.blockedUntil = null;
+        }
+    }
+
+    private static Duration getRetryAfter(ContentResponse response) {
+        String retryAfter = response.getHeaders().get(HttpHeader.RETRY_AFTER);
+        try {
+            return retryAfter == null ? DEFAULT_RETRY_AFTER : Duration.ofSeconds(Long.parseLong(retryAfter.strip()));
+        } catch (NumberFormatException e) {
+            return DEFAULT_RETRY_AFTER;
         }
     }
 
@@ -191,7 +245,7 @@ public class OnectaConnectionClient {
         return text.length() <= MAX_ERROR_BODY_LENGTH ? text : text.substring(0, MAX_ERROR_BODY_LENGTH) + "...";
     }
 
-    public Unit getUnit(String unitId) {
+    public @Nullable Unit getUnit(String unitId) {
         return units.findById(unitId);
     }
 
@@ -237,34 +291,8 @@ public class OnectaConnectionClient {
             throws DaikinCommunicationException {
         logger.debug("setFanSpeed : {}, {}, {}", unitId, embeddedId, currentMode.getValue());
         sendCommand(getTFanControlUrl(unitId, embeddedId), getTFanSpeedCurrentCommand(currentMode, fanspeed));
-        if (fanspeed.getValueMode().equals(Enums.FanSpeedMode.FIXED.getValue())) {
+        if (Enums.FanSpeed.MODE_FIXED.equals(fanspeed.getValueMode())) {
             sendCommand(getTFanControlUrl(unitId, embeddedId), getTFanSpeedFixedCommand(currentMode, fanspeed));
-        }
-    }
-
-    public void setCurrentFanDirection(String unitId, String embeddedId, Enums.OperationMode currentMode,
-            Enums.FanMovement fanMovement) throws DaikinCommunicationException {
-        logger.debug("setCurrentFanDirection : {}, {}, {}", unitId, embeddedId, currentMode.getValue());
-        String url = getTFanControlUrl(unitId, embeddedId);
-        switch (fanMovement) {
-            case STOPPED:
-                sendCommand(url, getTFanDirectionHorCommand(currentMode, Enums.FanMovementHor.STOPPED));
-                sendCommand(url, getTFanDirectionVerCommand(currentMode, Enums.FanMovementVer.STOPPED));
-                break;
-            case VERTICAL:
-                sendCommand(url, getTFanDirectionHorCommand(currentMode, Enums.FanMovementHor.STOPPED));
-                sendCommand(url, getTFanDirectionVerCommand(currentMode, Enums.FanMovementVer.SWING));
-                break;
-            case HORIZONTAL:
-                sendCommand(url, getTFanDirectionHorCommand(currentMode, Enums.FanMovementHor.SWING));
-                sendCommand(url, getTFanDirectionVerCommand(currentMode, Enums.FanMovementVer.STOPPED));
-                break;
-            case VERTICAL_AND_HORIZONTAL:
-                sendCommand(url, getTFanDirectionHorCommand(currentMode, Enums.FanMovementHor.SWING));
-                sendCommand(url, getTFanDirectionVerCommand(currentMode, Enums.FanMovementVer.SWING));
-                break;
-            default:
-                break;
         }
     }
 
@@ -289,27 +317,20 @@ public class OnectaConnectionClient {
         sendCommand(getStreamerMode(unitId, embeddedId), commandOnOf);
     }
 
-    public void setHolidayMode(String unitId, String embeddedId, Enums.OnOff value)
-            throws DaikinCommunicationException {
-        logger.debug("setHolidayMode: {}, {}, {}", unitId, embeddedId, value);
-        CommandTrueFalse commandTrueFalse = new CommandTrueFalse(value);
-        sendCommand(getHolidayMode(unitId, embeddedId), commandTrueFalse);
-    }
-
     public void setSetpointLeavingWaterOffset(String unitId, String embeddedId, Enums.OperationMode operationMode,
-            Float value) throws DaikinCommunicationException {
-        logger.debug("setRefreshToken: {}, {}, {}. {}", unitId, embeddedId, operationMode, value);
+            float value) throws DaikinCommunicationException {
+        logger.debug("setSetpointLeavingWaterOffset: {}, {}, {}, {}", unitId, embeddedId, operationMode, value);
         sendCommand(getTemperatureControlUrl(unitId, embeddedId),
                 getSetpointLeavingWaterOffsetCommand(value, operationMode));
     }
 
     public void setSetpointLeavingWaterTemperature(String unitId, String embeddedId, Enums.OperationMode operationMode,
-            Float value) throws DaikinCommunicationException {
-        logger.debug("setRefreshToken: {}, {}, {}, {}", unitId, embeddedId, operationMode, value);
+            float value) throws DaikinCommunicationException {
+        logger.debug("setSetpointLeavingWaterTemperature: {}, {}, {}, {}", unitId, embeddedId, operationMode, value);
         sendCommand(getTemperatureControlUrl(unitId, embeddedId),
                 getSetpointLeavingWaterTemperatureCommand(value, operationMode));
     }
 
-    private record Response(int status, String body) {
+    private record Response(int status, String body, Duration retryAfter) {
     }
 }

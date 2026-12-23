@@ -34,6 +34,9 @@ import jakarta.servlet.http.HttpServletRequest;
 public final class ServletUtil {
     public static final String ROOT_PATH = "/onecta";
 
+    /** Name of the cookie and of the form field, which have to match when the credentials are sent. */
+    public static final String CSRF_TOKEN_NAME = "onectaCsrfToken";
+
     private ServletUtil() {
         throw new UnsupportedOperationException();
     }

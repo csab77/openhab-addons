@@ -12,8 +12,6 @@
  */
 package org.openhab.binding.onecta.internal.api.dto.units;
 
-import org.openhab.binding.onecta.internal.api.Enums;
-
 /**
  * @author Alexander Drent - Initial contribution
  */
@@ -42,19 +40,5 @@ public class SensoryDataValue {
 
     public IconID getTankTemperature() {
         return tankTemperature;
-    }
-
-    public IconID getSensorData(Enums.SensorData sensorData) {
-
-        if (sensorData.equals(Enums.SensorData.ROOMTEMP)) {
-            return this.roomTemperature;
-        } else if (sensorData.equals(Enums.SensorData.ROOMHUMINITY)) {
-            return this.roomHumidity;
-        } else if (sensorData.equals(Enums.SensorData.OUTDOORTEMP)) {
-            return this.outdoorTemperature;
-        } else if (sensorData.equals(Enums.SensorData.LEAVINGWATERTEMP)) {
-            return this.leavingWaterTemperature;
-        } else
-            return null;
     }
 }

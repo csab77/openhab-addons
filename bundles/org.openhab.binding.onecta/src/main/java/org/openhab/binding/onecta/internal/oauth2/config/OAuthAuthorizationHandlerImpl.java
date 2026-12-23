@@ -13,17 +13,18 @@
 package org.openhab.binding.onecta.internal.oauth2.config;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
-import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants;
 import org.openhab.binding.onecta.internal.oauth2.auth.OAuthException;
 import org.openhab.binding.onecta.internal.oauth2.config.exception.NoOngoingAuthorizationException;
-import org.openhab.binding.onecta.internal.oauth2.config.exception.OngoingAuthorizationException;
 import org.openhab.core.auth.client.oauth2.AccessTokenResponse;
 import org.openhab.core.auth.client.oauth2.OAuthClientService;
 import org.openhab.core.auth.client.oauth2.OAuthFactory;
@@ -37,30 +38,33 @@ import org.osgi.service.component.annotations.Reference;
 /**
  * {@link OAuthAuthorizationHandler} implementation handling the OAuth 2 authorization via openHAB services.
  *
+ * The core stores the client ID and the client secret as soon as a client service is created. Therefore a temporary
+ * service handle is used until the authorization is completed, otherwise an aborted attempt would destroy the existing
+ * authorization of the account.
+ *
  * @author Björn Lange - Initial Contribution
+ * @author Christian Schreiner - Keep the existing authorization until the new one is completed
  */
 @Component(service = OAuthAuthorizationHandler.class)
 @NonNullByDefault
 public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHandler {
     private static final String TOKEN_URL = OnectaBridgeConstants.THIRD_PARTY_ENDPOINTS_BASENAME + "/token";
     private static final String AUTHORIZATION_URL = OnectaBridgeConstants.THIRD_PARTY_ENDPOINTS_BASENAME + "/authorize";
+    private static final String SCOPE = "openid onecta:basic.integration";
+    private static final String TEMPORARY_HANDLE_SUFFIX = ":pairing";
 
     private static final long AUTHORIZATION_TIMEOUT_IN_MINUTES = 5;
 
-    private final OAuthFactory oauthFactory;
-    private final ScheduledExecutorService scheduler = ThreadPoolManager
-            .getScheduledPool(ThreadPoolManager.THREAD_POOL_NAME_COMMON);
+    private record Authorization(String handle, String clientId, String clientSecret, String redirectUri,
+            ScheduledFuture<?> timeout) {
+        String temporaryHandle() {
+            return handle + TEMPORARY_HANDLE_SUFFIX;
+        }
+    }
 
-    @Nullable
-    private OAuthClientService oauthClientService;
-    @Nullable
-    private String handle;
-    @Nullable
-    private String redirectUri;
-    @Nullable
-    private ScheduledFuture<?> timer;
-    @Nullable
-    private LocalDateTime timerExpiryTimestamp;
+    private final OAuthFactory oauthFactory;
+    private final ScheduledExecutorService scheduler;
+    private final Map<String, Authorization> authorizationsByState = new ConcurrentHashMap<>();
 
     /**
      * Creates a new {@link OAuthAuthorizationHandlerImpl}.
@@ -69,63 +73,51 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
      */
     @Activate
     public OAuthAuthorizationHandlerImpl(@Reference OAuthFactory oauthFactory) {
+        this(oauthFactory, ThreadPoolManager.getScheduledPool(ThreadPoolManager.THREAD_POOL_NAME_COMMON));
+    }
+
+    OAuthAuthorizationHandlerImpl(OAuthFactory oauthFactory, ScheduledExecutorService scheduler) {
         this.oauthFactory = oauthFactory;
+        this.scheduler = scheduler;
     }
 
     @Deactivate
-    protected void deactivate() {
-        cancelAuthorization();
+    void deactivate() {
+        List.copyOf(authorizationsByState.keySet()).forEach(this::cancelAuthorization);
     }
 
     @Override
-    public synchronized void beginAuthorization(String clientId, String clientSecret, String handle) {
-        if (this.oauthClientService != null) {
-            throw new OngoingAuthorizationException("There is already an ongoing authorization!", timerExpiryTimestamp);
-        }
+    public synchronized String beginAuthorization(String clientId, String clientSecret, String handle,
+            String redirectUri) throws OAuthException {
+        authorizationsByState.entrySet().stream().filter(entry -> entry.getValue().handle().equals(handle))
+                .map(Map.Entry::getKey).toList().forEach(this::cancelAuthorization);
 
-        this.oauthClientService = oauthFactory.createOAuthClientService(handle, TOKEN_URL, AUTHORIZATION_URL, clientId,
-                clientSecret, null, false);
-        this.handle = handle;
-        redirectUri = null;
-        timer = null;
-        timerExpiryTimestamp = null;
-    }
-
-    @Override
-    public synchronized String getAuthorizationUrl(String redirectUri) {
-        final OAuthClientService oauthClientService = this.oauthClientService;
-        if (oauthClientService == null) {
-            throw new NoOngoingAuthorizationException("There is no ongoing authorization!");
-        }
-
-        this.redirectUri = redirectUri;
+        String state = UUID.randomUUID().toString();
+        Authorization authorization = new Authorization(handle, clientId, clientSecret, redirectUri, scheduler
+                .schedule(() -> cancelAuthorization(state), AUTHORIZATION_TIMEOUT_IN_MINUTES, TimeUnit.MINUTES));
+        authorizationsByState.put(state, authorization);
         try {
-            timer = scheduler.schedule(this::cancelAuthorization, AUTHORIZATION_TIMEOUT_IN_MINUTES, TimeUnit.MINUTES);
-            timerExpiryTimestamp = LocalDateTime.now().plusMinutes(AUTHORIZATION_TIMEOUT_IN_MINUTES);
-            return oauthClientService.getAuthorizationUrl(redirectUri, "openid onecta:basic.integration", null);
+            return createClientService(authorization, authorization.temporaryHandle()).getAuthorizationUrl(redirectUri,
+                    SCOPE, state);
         } catch (org.openhab.core.auth.client.oauth2.OAuthException e) {
-            abortTimer();
-            cancelAuthorization();
+            cancelAuthorization(state);
             throw new OAuthException("Failed to determine authorization URL: " + e.getMessage(), e);
         }
     }
 
     @Override
-    public synchronized String completeAuthorization(String redirectUrlWithParameters) {
-        abortTimer();
-
-        final OAuthClientService oauthClientService = this.oauthClientService;
-        final String handle = this.handle;
-        if (oauthClientService == null || handle == null) {
+    public synchronized String completeAuthorization(String authorizationCode, String state)
+            throws NoOngoingAuthorizationException, OAuthException {
+        Authorization authorization = authorizationsByState.get(state);
+        if (authorization == null) {
             throw new NoOngoingAuthorizationException("There is no ongoing authorization.");
         }
 
         try {
-            String authorizationCode = oauthClientService.extractAuthCodeFromAuthResponse(redirectUrlWithParameters);
-
-            // Although this method is called "get" it actually fetches and stores the token response as a side effect.
-            oauthClientService.getAccessTokenResponseByAuthorizationCode(authorizationCode, redirectUri);
-            return handle;
+            AccessTokenResponse tokenResponse = createClientService(authorization, authorization.temporaryHandle())
+                    .getAccessTokenResponseByAuthorizationCode(authorizationCode, authorization.redirectUri());
+            createClientService(authorization, authorization.handle()).importAccessTokenResponse(tokenResponse);
+            return authorization.handle();
         } catch (IOException e) {
             throw new OAuthException("Network error while retrieving token response: " + e.getMessage(), e);
         } catch (OAuthResponseException e) {
@@ -133,74 +125,21 @@ public final class OAuthAuthorizationHandlerImpl implements OAuthAuthorizationHa
         } catch (org.openhab.core.auth.client.oauth2.OAuthException e) {
             throw new OAuthException("Error while processing Onecta service response: " + e.getMessage(), e);
         } finally {
-            this.oauthClientService = null;
-            this.handle = null;
-            this.redirectUri = null;
-        }
-    }
-
-    /**
-     * Aborts the timer.
-     *
-     * Note: All calls to this method must be {@code synchronized} to ensure thread-safety. Also note that
-     * {@link #cancelAuthorization()} is {@code synchronized} so the execution of this method and
-     * {@link #cancelAuthorization()} cannot overlap. Therefore, this method is an atomic operation from the timer's
-     * perspective.
-     */
-    private void abortTimer() {
-        final ScheduledFuture<?> timer = this.timer;
-        if (timer == null) {
-            return;
-        }
-
-        if (!timer.isDone()) {
-            timer.cancel(false);
-        }
-        this.timer = null;
-        timerExpiryTimestamp = null;
-    }
-
-    private synchronized void cancelAuthorization() {
-        oauthClientService = null;
-        handle = null;
-        redirectUri = null;
-        final ScheduledFuture<?> timer = this.timer;
-        if (timer != null) {
-            timer.cancel(false);
-            this.timer = null;
-            timerExpiryTimestamp = null;
+            cancelAuthorization(state);
         }
     }
 
     @Override
-    public String getAccessToken(String handle) {
-        OAuthClientService clientService = oauthFactory.getOAuthClientService(handle);
-        if (clientService == null) {
-            throw new OAuthException("There is no access token registered for '" + handle + "'");
+    public synchronized void cancelAuthorization(String state) {
+        Authorization authorization = authorizationsByState.remove(state);
+        if (authorization != null) {
+            authorization.timeout().cancel(false);
+            oauthFactory.deleteServiceAndAccessToken(authorization.temporaryHandle());
         }
+    }
 
-        try {
-            AccessTokenResponse response = clientService.getAccessTokenResponse();
-            if (response == null) {
-                throw new OAuthException(
-                        "There is no access token in the persistent storage or it already expired and could not be refreshed");
-            } else {
-                String accessToken = response.getAccessToken();
-                if (accessToken == null) {
-                    throw new OAuthException(
-                            "There is no access token in the persistent storage or it already expired and could not be refreshed");
-                }
-                return accessToken;
-            }
-        } catch (org.openhab.core.auth.client.oauth2.OAuthException e) {
-            throw new OAuthException("Failed to read access token from persistent storage: " + e.getMessage(), e);
-        } catch (IOException e) {
-            throw new OAuthException(
-                    "Network error during token refresh or error while reading from persistent storage: "
-                            + e.getMessage(),
-                    e);
-        } catch (OAuthResponseException e) {
-            throw new OAuthException("Failed to retrieve token response: " + e.getMessage(), e);
-        }
+    private OAuthClientService createClientService(Authorization authorization, String serviceHandle) {
+        return oauthFactory.createOAuthClientService(serviceHandle, TOKEN_URL, AUTHORIZATION_URL,
+                authorization.clientId(), authorization.clientSecret(), null, false);
     }
 }

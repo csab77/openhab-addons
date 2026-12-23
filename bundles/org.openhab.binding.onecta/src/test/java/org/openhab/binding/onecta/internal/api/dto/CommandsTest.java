@@ -14,11 +14,12 @@ package org.openhab.binding.onecta.internal.api.dto;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openhab.binding.onecta.internal.api.Enums;
-import org.openhab.binding.onecta.internal.api.dto.commands.*;
-import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
+import org.openhab.binding.onecta.internal.api.dto.commands.CommandFloat;
+import org.openhab.binding.onecta.internal.api.dto.commands.CommandInteger;
+import org.openhab.binding.onecta.internal.api.dto.commands.CommandOnOf;
+import org.openhab.binding.onecta.internal.api.dto.commands.CommandString;
 
 import com.google.gson.Gson;
 
@@ -27,15 +28,8 @@ import com.google.gson.Gson;
  */
 public class CommandsTest {
 
-    final String UNITID = "1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6";
-    final Enums.ManagementPoint MANAGEMENTPOINTTYPE = Enums.ManagementPoint.CLIMATECONTROL;
-
-    @BeforeEach
-    public void setUp() {
-    }
-
     @Test
-    public void startScanTest() throws DaikinCommunicationException {
+    public void startScanTest() {
         // The binding sends commands serialized with Gson (OnectaConnectionClient), which omits null fields
         Gson mapper = new Gson();
         assertEquals("{\"value\":25.5}", mapper.toJson(new CommandFloat(25.5f)));
@@ -53,8 +47,5 @@ public class CommandsTest {
         assertEquals("{\"value\":\"off\"}", mapper.toJson(new CommandOnOf(Enums.OnOff.OFF)));
         assertEquals("{\"value\":\"on\",\"path\":\"Sample context\"}",
                 mapper.toJson(new CommandOnOf(Enums.OnOff.ON, "Sample context")));
-
-        assertEquals("{\"value.enabled\":false}", mapper.toJson(new CommandTrueFalse(Enums.OnOff.OFF)));
-        assertEquals("{\"value.enabled\":true}", mapper.toJson(new CommandTrueFalse(Enums.OnOff.ON)));
     }
 }

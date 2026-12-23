@@ -15,19 +15,19 @@ package org.openhab.binding.onecta.internal.service;
 import static org.openhab.binding.onecta.internal.api.Enums.ManagementPoint;
 import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.*;
 
-import java.util.*;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
-import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.onecta.internal.OnectaTranslationProvider;
 import org.openhab.binding.onecta.internal.api.dto.units.Unit;
 import org.openhab.binding.onecta.internal.handler.OnectaBridgeHandler;
 import org.openhab.core.config.discovery.AbstractThingHandlerDiscoveryService;
 import org.openhab.core.config.discovery.DiscoveryResult;
 import org.openhab.core.config.discovery.DiscoveryResultBuilder;
-import org.openhab.core.config.discovery.DiscoveryService;
 import org.openhab.core.thing.ThingTypeUID;
 import org.openhab.core.thing.ThingUID;
 import org.osgi.service.component.annotations.Activate;
@@ -46,24 +46,17 @@ import org.slf4j.LoggerFactory;
 @NonNullByDefault
 public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService<OnectaBridgeHandler> {
     private final Logger logger = LoggerFactory.getLogger(DeviceDiscoveryService.class);
-    private static final int REFRESH_MINUTES = 5;
+    private static final int TIMEOUT_SECONDS = 10;
     private final OnectaTranslationProvider translationProvider;
-    private Map<ManagementPoint, ThingTypeUID> discoveryMap = new HashMap<>();
-
-    private @Nullable ScheduledFuture<?> backgroundDiscoveryFuture;
+    private final Map<ManagementPoint, ThingTypeUID> discoveryMap = new EnumMap<>(ManagementPoint.class);
 
     @Activate
     public DeviceDiscoveryService(@Reference OnectaTranslationProvider translationProvider) {
-        super(OnectaBridgeHandler.class, SUPPORTED_THING_TYPES, 10);
+        super(OnectaBridgeHandler.class, SUPPORTED_THING_TYPES, TIMEOUT_SECONDS);
         this.translationProvider = translationProvider;
         discoveryMap.put(ManagementPoint.CLIMATECONTROL, THING_TYPE_CLIMATECONTROL);
         discoveryMap.put(ManagementPoint.GATEWAY, THING_TYPE_GATEWAY);
         discoveryMap.put(ManagementPoint.WATERTANK, THING_TYPE_WATERTANK);
-    }
-
-    @Override
-    public void activate() {
-        super.activate(Map.of(DiscoveryService.CONFIG_PROPERTY_BACKGROUND_DISCOVERY, true));
     }
 
     @Override
@@ -72,25 +65,20 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
         scheduler.execute(this::scan);
     }
 
+    /**
+     * The units only change when the bridge polls them.
+     */
     @Override
     protected void startBackgroundDiscovery() {
         logger.debug("Starting background discovery");
-        ScheduledFuture<?> localDiscoveryFuture = backgroundDiscoveryFuture;
-        if (localDiscoveryFuture == null || localDiscoveryFuture.isCancelled()) {
-            backgroundDiscoveryFuture = scheduler.scheduleWithFixedDelay(this::scan, 0, REFRESH_MINUTES,
-                    TimeUnit.MINUTES);
-        }
+        thingHandler.setUnitsListener(this::scan);
+        scan();
     }
 
     @Override
     protected void stopBackgroundDiscovery() {
         logger.debug("Stopping background discovery");
-
-        ScheduledFuture<?> localDiscoveryFuture = backgroundDiscoveryFuture;
-        if (localDiscoveryFuture != null) {
-            localDiscoveryFuture.cancel(true);
-            backgroundDiscoveryFuture = null;
-        }
+        thingHandler.setUnitsListener(null);
     }
 
     protected void scan() {
@@ -102,8 +90,12 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
     }
 
     protected void thingDiscover(Unit unit) {
-        List<String> discoveredThings = new ArrayList<>();
         String unitId = unit.getId();
+        if (unitId == null || unitId.isBlank()) {
+            logger.debug("Ignoring a unit without an ID");
+            return;
+        }
+        List<String> discoveredThings = new ArrayList<>();
         String unitName = getUnitName(unit);
 
         for (Map.Entry<ManagementPoint, ThingTypeUID> entry : discoveryMap.entrySet()) {
@@ -114,12 +106,13 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
                 discoveredThings.add(thingTypeUID.getId());
                 ThingUID bridgeUID = this.thingHandler.getThing().getUID();
                 Map<String, Object> properties = new LinkedHashMap<>();
-                properties.put("unitID", unitId);
+                properties.put(CONFIG_PAR_UNITID, unitId);
 
                 ThingUID thingUID = new ThingUID(thingTypeUID, bridgeUID, unitId);
-                DiscoveryResult discoveryResult = DiscoveryResultBuilder
-                        .create(thingUID).withProperties(properties).withBridge(bridgeUID).withLabel(translationProvider
-                                .getText("discovery.found.thing.inbox", onectaManagementPoint.getValue(), unitName))
+                DiscoveryResult discoveryResult = DiscoveryResultBuilder.create(thingUID).withProperties(properties)
+                        .withRepresentationProperty(CONFIG_PAR_UNITID).withBridge(bridgeUID)
+                        .withLabel(translationProvider.getText("discovery.found.thing.inbox",
+                                onectaManagementPoint.getValue(), unitName))
                         .build();
 
                 thingDiscovered(discoveryResult);
@@ -128,7 +121,7 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
             }
         }
 
-        thingHandler.getThing().setProperty(unitName + " (" + String.join(", ", discoveredThings) + ")", unitId);
+        thingHandler.getThing().setProperty(unitId, unitName + " (" + String.join(", ", discoveredThings) + ")");
     }
 
     /**
@@ -143,7 +136,7 @@ public class DeviceDiscoveryService extends AbstractThingHandlerDiscoveryService
             return name != null && !name.isEmpty() ? name : unitId;
         }
         for (var managementPoint : unit.getManagementPoints()) {
-            String name = managementPoint.getNameValue();
+            String name = managementPoint == null ? null : managementPoint.getNameValue();
             if (name != null && !name.isEmpty()) {
                 return name;
             }

@@ -12,16 +12,12 @@
  */
 package org.openhab.binding.onecta.internal.api.dto.commands;
 
-import com.google.gson.annotations.SerializedName;
-
 /**
  * @author Alexander Drent - Initial contribution
  */
 public class CommandInteger {
-    @SerializedName("value")
     public Integer value;
 
-    @SerializedName("path")
     public String path;
 
     public CommandInteger(Integer value) {

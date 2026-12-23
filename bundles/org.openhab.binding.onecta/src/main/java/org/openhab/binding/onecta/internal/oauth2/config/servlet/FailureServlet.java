@@ -41,10 +41,6 @@ public class FailureServlet extends AbstractShowPageServlet {
     public static final String ILLEGAL_RESPONSE_PARAMETER_NAME = "illegalResponse";
     public static final String NO_ONGOING_AUTHORIZATION_PARAMETER_NAME = "noOngoingAuthorization";
     public static final String FAILED_TO_COMPLETE_AUTHORIZATION_PARAMETER_NAME = "failedToCompleteAuthorization";
-    public static final String MISSING_BRIDGE_UID_PARAMETER_NAME = "missingBridgeUid";
-    public static final String MISSING_EMAIL_PARAMETER_NAME = "missingEmail";
-    public static final String MALFORMED_BRIDGE_UID_PARAMETER_NAME = "malformedBridgeUid";
-    public static final String MISSING_REQUEST_URL_PARAMETER_NAME = "missingRequestUrl";
 
     public static final String OAUTH2_ERROR_ACCESS_DENIED = "access_denied";
     public static final String OAUTH2_ERROR_INVALID_REQUEST = "invalid_request";
@@ -83,14 +79,6 @@ public class FailureServlet extends AbstractShowPageServlet {
             return "There is no ongoing authorization. Please start an authorization first.";
         } else if (ServletUtil.isParameterEnabled(request, FAILED_TO_COMPLETE_AUTHORIZATION_PARAMETER_NAME)) {
             return "Completing the final authorization request failed. Please try the config flow again.";
-        } else if (ServletUtil.isParameterEnabled(request, MISSING_BRIDGE_UID_PARAMETER_NAME)) {
-            return "Missing bridge UID.";
-        } else if (ServletUtil.isParameterEnabled(request, MISSING_EMAIL_PARAMETER_NAME)) {
-            return "Missing e-mail address.";
-        } else if (ServletUtil.isParameterEnabled(request, MALFORMED_BRIDGE_UID_PARAMETER_NAME)) {
-            return "Malformed bridge UID.";
-        } else if (ServletUtil.isParameterEnabled(request, MISSING_REQUEST_URL_PARAMETER_NAME)) {
-            return "Missing request URL. Please try the config flow again.";
         } else {
             return "Unknown error.";
         }

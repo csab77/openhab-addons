@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -77,9 +78,9 @@ public class DeviceDiscoveryServiceTest {
                 StandardCharsets.UTF_8);
         units = JsonParser.parseString(json).getAsJsonArray();
 
-        when(bridgeHandlerMock.getThing()).thenReturn(bridgeMock);
-        when(bridgeMock.getUID()).thenReturn(BRIDGE_UID);
-        when(translationProviderMock.getText(eq("discovery.found.thing.inbox"), any(), any())).thenAnswer(
+        lenient().when(bridgeHandlerMock.getThing()).thenReturn(bridgeMock);
+        lenient().when(bridgeMock.getUID()).thenReturn(BRIDGE_UID);
+        lenient().when(translationProviderMock.getText(eq("discovery.found.thing.inbox"), any(), any())).thenAnswer(
                 invocation -> "Daikin Onecta " + invocation.getArgument(1) + " " + invocation.getArgument(2));
 
         discoveryService = new DeviceDiscoveryService(translationProviderMock);
@@ -134,6 +135,48 @@ public class DeviceDiscoveryServiceTest {
                 .get(new ThingUID(THING_TYPE_CLIMATECONTROL, BRIDGE_UID, REGULAR_UNIT));
         assertNotNull(result);
         assertEquals("Daikin Onecta climateControl Slaapkamer J & A", result.getLabel());
+    }
+
+    @Test
+    public void resultIsRepresentedByTheUnitId() {
+        when(bridgeHandlerMock.getUnits()).thenReturn(List.of(unit(REGULAR_UNIT)));
+
+        discoveryService.scan();
+
+        DiscoveryResult result = discoveredResults()
+                .get(new ThingUID(THING_TYPE_CLIMATECONTROL, BRIDGE_UID, REGULAR_UNIT));
+        assertNotNull(result);
+        assertEquals(CONFIG_PAR_UNITID, result.getRepresentationProperty());
+        assertEquals(Map.of(CONFIG_PAR_UNITID, REGULAR_UNIT), result.getProperties());
+        assertEquals(BRIDGE_UID, result.getBridgeUID());
+        verify(bridgeMock).setProperty(REGULAR_UNIT, "Slaapkamer J & A (gateway, climate-control)");
+    }
+
+    @Test
+    public void unitWithoutIdDoesNotStopDiscovery() {
+        JsonObject unitWithoutId = findUnit(UNIT_WITHOUT_NAMES).deepCopy();
+        unitWithoutId.remove("_id");
+        when(bridgeHandlerMock.getUnits()).thenReturn(
+                List.of(Objects.requireNonNull(new Gson().fromJson(unitWithoutId, Unit.class)), unit(REGULAR_UNIT)));
+
+        discoveryService.scan();
+
+        assertTrue(discoveredResults().containsKey(new ThingUID(THING_TYPE_CLIMATECONTROL, BRIDGE_UID, REGULAR_UNIT)));
+    }
+
+    @Test
+    public void backgroundDiscoveryFollowsThePolling() {
+        when(bridgeHandlerMock.getUnits()).thenReturn(List.of()).thenReturn(List.of(unit(REGULAR_UNIT)));
+        ArgumentCaptor<Runnable> listener = ArgumentCaptor.forClass(Runnable.class);
+
+        discoveryService.startBackgroundDiscovery();
+        verify(bridgeHandlerMock).setUnitsListener(listener.capture());
+        listener.getValue().run();
+
+        assertTrue(discoveredResults().containsKey(new ThingUID(THING_TYPE_CLIMATECONTROL, BRIDGE_UID, REGULAR_UNIT)));
+
+        discoveryService.stopBackgroundDiscovery();
+        verify(bridgeHandlerMock).setUnitsListener(null);
     }
 
     /**

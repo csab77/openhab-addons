@@ -68,14 +68,14 @@ public class OnectaBridgeHandlerFactory extends BaseThingHandlerFactory {
     protected @Nullable ThingHandler createHandler(Thing thing) {
         ThingTypeUID thingTypeUID = thing.getThingTypeUID();
 
-        if (thingTypeUID.equals((THING_TYPE_BRIDGE))) {
+        if (thingTypeUID.equals(THING_TYPE_BRIDGE)) {
             return new OnectaBridgeHandler((Bridge) thing,
                     new OnectaConnectionClient(httpClient, tokenRefresher, thing.getUID().getAsString()));
         } else if (thingTypeUID.equals(THING_TYPE_CLIMATECONTROL)) {
             return new OnectaDeviceHandler(thing);
-        } else if (thingTypeUID.equals((THING_TYPE_GATEWAY))) {
+        } else if (thingTypeUID.equals(THING_TYPE_GATEWAY)) {
             return new OnectaGatewayHandler(thing);
-        } else if (thingTypeUID.equals((THING_TYPE_WATERTANK))) {
+        } else if (thingTypeUID.equals(THING_TYPE_WATERTANK)) {
             return new OnectaWaterTankHandler(thing);
         }
         return null;

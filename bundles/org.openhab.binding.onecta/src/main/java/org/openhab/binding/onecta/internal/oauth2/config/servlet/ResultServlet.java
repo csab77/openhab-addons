@@ -82,6 +82,10 @@ public final class ResultServlet extends AbstractRedirectionServlet {
         String error = request.getParameter(ERROR_PARAMETER_NAME);
         if (error != null) {
             logger.debug("Received error response: {}", error);
+            String rejectedState = request.getParameter(STATE_PARAMETER_NAME);
+            if (rejectedState != null) {
+                authorizationHandler.cancelAuthorization(rejectedState);
+            }
             return "/onecta/failure?" + FailureServlet.OAUTH2_ERROR_PARAMETER_NAME + "="
                     + URLEncoder.encode(error, StandardCharsets.UTF_8);
         }
@@ -98,22 +102,11 @@ public final class ResultServlet extends AbstractRedirectionServlet {
         }
 
         try {
-
-            StringBuffer requestUrl = request.getRequestURL();
-            if (requestUrl == null) {
-                return "/onecta/failure?" + FailureServlet.MISSING_REQUEST_URL_PARAMETER_NAME + "=true";
-            }
-
-            try {
-                String bridgeUid = authorizationHandler
-                        .completeAuthorization(requestUrl.toString() + "?" + request.getQueryString());
-                connectBridge(new ThingUID(bridgeUid));
-            } catch (OAuthException e) {
-                logger.debug("Failed to complete authorization.", e);
-                return "/onecta/failure?" + FailureServlet.FAILED_TO_COMPLETE_AUTHORIZATION_PARAMETER_NAME + "=true";
-            }
-
+            connectBridge(new ThingUID(authorizationHandler.completeAuthorization(code, state)));
             return "/onecta/success";
+        } catch (OAuthException e) {
+            logger.debug("Failed to complete authorization.", e);
+            return "/onecta/failure?" + FailureServlet.FAILED_TO_COMPLETE_AUTHORIZATION_PARAMETER_NAME + "=true";
         } catch (NoOngoingAuthorizationException e) {
             logger.debug("Failed to complete authorization: There is no ongoing authorization or it timed out");
             return "/onecta/failure?" + FailureServlet.NO_ONGOING_AUTHORIZATION_PARAMETER_NAME + "=true";

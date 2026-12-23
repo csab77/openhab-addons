@@ -13,7 +13,6 @@
 package org.openhab.binding.onecta.internal.api.dto.units;
 
 import java.util.List;
-import java.util.UUID;
 
 import com.google.gson.annotations.SerializedName;
 
@@ -23,21 +22,14 @@ import com.google.gson.annotations.SerializedName;
 public class Unit {
     @SerializedName("_id")
     private String id;
-    @SerializedName("id")
-    private UUID initID;
     private String type;
     private String deviceModel;
-    private GatwaySubValueBoolean IsCloudConnectionUp;
     private List<ManagementPoint> managementPoints;
     private String embeddedId;
     private String timestamp;
 
     public String getId() {
         return id;
-    }
-
-    public UUID getInitID() {
-        return initID;
     }
 
     public String getType() {
@@ -48,12 +40,8 @@ public class Unit {
         return deviceModel;
     }
 
-    public GatwaySubValueBoolean getIsCloudConnectionUp() {
-        return IsCloudConnectionUp;
-    }
-
     public List<ManagementPoint> getManagementPoints() {
-        return managementPoints;
+        return managementPoints == null ? List.of() : managementPoints;
     }
 
     public String getEmbeddedId() {
@@ -65,8 +53,8 @@ public class Unit {
     }
 
     public ManagementPoint findManagementPointsByType(String key) {
-        return managementPoints.stream()
-                .filter(managementPoint -> key.equals(managementPoint.getManagementPointType().toString())).findFirst()
-                .orElse(null);
+        return getManagementPoints().stream().filter(
+                managementPoint -> managementPoint != null && key.equals(managementPoint.getManagementPointType()))
+                .findFirst().orElse(null);
     }
 }

@@ -34,7 +34,6 @@ public class OnectaProperties {
     private static final String COMMAND_OPERATIONMODE = "operationMode";
     private static final String COMMAND_TEMPERATURECONTROL = "temperatureControl";
     private static final String COMMAND_STREAMERMODE = "streamerMode";
-    private static final String COMMAND_HOLIDAYMODE = "holidayMode";
     private static final String COMMAND_SUBPATH_TEMPERATURECONTROL_ROOM = "/operationModes/%s/setpoints/roomTemperature";
     private static final String COMMAND_SUBPATH_TEMPERATURECONTROL_HOTWATERTANK = "/operationModes/%s/setpoints/domesticHotWaterTemperature";
     private static final String COMMAND_SUBPATH_TEMPERATURECONTROL_LEAVINGWATEROFFSET = "/operationModes/%s/setpoints/leavingWaterOffset";
@@ -44,8 +43,6 @@ public class OnectaProperties {
     private static final String COMMAND_SUBPATH_FANSPEED_FIXED = "/operationModes/%s/fanSpeed/modes/fixed";
     private static final String COMMAND_SUBPATH_FANDITECTION_HOR = "/operationModes/%s/fanDirection/horizontal/currentMode";
     private static final String COMMAND_SUBPATH_FANDITECTION_VER = "/operationModes/%s/fanDirection/vertical/currentMode";
-    private static final String COMMAND_SUBPATH_DEMAND_CONTROL = "/currentMode";
-    private static final String COMMAND_SUBPATH_DEMAND_CONTROL_FIXED_VALUE = "/modes/fixed";
 
     public static String getBaseUrl(String unitId) {
         String url = String.format(BASE_URL, unitId);
@@ -66,10 +63,6 @@ public class OnectaProperties {
 
     public static String getOperationModeUrl(String unitId, String embeddedId) {
         return String.format(getBaseUrl(unitId) + BASE_URL_COMMAND, embeddedId, COMMAND_OPERATIONMODE);
-    }
-
-    public static CommandFloat getTargetTemperaturCommand(float value) {
-        return new CommandFloat(value);
     }
 
     public static CommandString getOperationModeCommand(Enums.OperationMode operationMode) {
@@ -127,17 +120,5 @@ public class OnectaProperties {
 
     public static String getStreamerMode(String unitId, String embeddedId) {
         return String.format(getBaseUrl(unitId) + BASE_URL_COMMAND, embeddedId, COMMAND_STREAMERMODE);
-    }
-
-    public static String getHolidayMode(String unitId, String embeddedId) {
-        return String.format(getBaseUrl(unitId) + BASE_URL_COMMAND, embeddedId, COMMAND_HOLIDAYMODE);
-    }
-
-    public static CommandString getTDemandControlCommand(Enums.DemandControl value) {
-        return new CommandString(value.getValue(), String.format(COMMAND_SUBPATH_DEMAND_CONTROL, value.getValue()));
-    }
-
-    public static CommandInteger getTDemandControlFixedValueCommand(Integer value) {
-        return new CommandInteger(value, COMMAND_SUBPATH_DEMAND_CONTROL_FIXED_VALUE);
     }
 }

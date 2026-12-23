@@ -13,6 +13,7 @@
 package org.openhab.binding.onecta.internal.oauth2.auth;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import java.io.IOException;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.openhab.core.auth.client.oauth2.AccessTokenResponse;
 import org.openhab.core.auth.client.oauth2.OAuthClientService;
 import org.openhab.core.auth.client.oauth2.OAuthFactory;
 import org.openhab.core.auth.client.oauth2.OAuthResponseException;
@@ -50,7 +52,7 @@ public class OpenHabOAuthTokenRefresherTest {
     }
 
     @Test
-    public void unpairedAccountHasNoToken() {
+    public void unpairedAccountHasNoToken() throws Exception {
         when(oauthFactory.getOAuthClientService(HANDLE)).thenReturn(null);
 
         assertEquals(Optional.empty(), tokenRefresher.getAccessTokenFromStorage(HANDLE));
@@ -70,6 +72,45 @@ public class OpenHabOAuthTokenRefresherTest {
         OAuthException exception = assertThrows(OAuthException.class, () -> tokenRefresher.refreshToken(HANDLE));
 
         assertFalse(exception instanceof TransientOAuthException);
+    }
+
+    @Test
+    public void missingRefreshTokenIsNotTransient() throws Exception {
+        when(clientService.refreshToken())
+                .thenThrow(new org.openhab.core.auth.client.oauth2.OAuthException("no refresh token"));
+        when(clientService.getAccessTokenResponse()).thenReturn(new AccessTokenResponse());
+
+        OAuthException exception = assertThrows(OAuthException.class, () -> tokenRefresher.refreshToken(HANDLE));
+
+        assertFalse(exception instanceof TransientOAuthException);
+    }
+
+    @Test
+    public void unexpectedFailureWithARefreshTokenIsTransient() throws Exception {
+        AccessTokenResponse tokenResponse = new AccessTokenResponse();
+        tokenResponse.setRefreshToken("refresh");
+        when(clientService.refreshToken())
+                .thenThrow(new org.openhab.core.auth.client.oauth2.OAuthException("already closed"));
+        when(clientService.getAccessTokenResponse()).thenReturn(tokenResponse);
+
+        assertThrows(TransientOAuthException.class, () -> tokenRefresher.refreshToken(HANDLE));
+    }
+
+    @Test
+    public void refreshOfAnUnpairedAccountIsNotTransient() {
+        when(oauthFactory.getOAuthClientService(HANDLE)).thenReturn(null);
+
+        OAuthException exception = assertThrows(OAuthException.class, () -> tokenRefresher.refreshToken(HANDLE));
+
+        assertFalse(exception instanceof TransientOAuthException);
+    }
+
+    @Test
+    public void releaseKeepsTheTokens() {
+        tokenRefresher.release(HANDLE);
+
+        verify(oauthFactory).ungetOAuthService(HANDLE);
+        verify(oauthFactory, never()).deleteServiceAndAccessToken(any());
     }
 
     @Test

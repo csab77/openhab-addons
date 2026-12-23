@@ -65,6 +65,15 @@ public class ChannelsRefreshDelayTest {
         assertTrue(channelsRefreshDelay.isDelayPassed(CHANNEL_HWT_POWER));
     }
 
+    @Test
+    public void removedDelayIsPassed() {
+        channelsRefreshDelay.add(CHANNEL_HWT_POWER);
+
+        channelsRefreshDelay.remove(CHANNEL_HWT_POWER);
+
+        assertTrue(channelsRefreshDelay.isDelayPassed(CHANNEL_HWT_POWER));
+    }
+
     private void advance(long millis) {
         nanoTime.addAndGet(TimeUnit.MILLISECONDS.toNanos(millis));
     }

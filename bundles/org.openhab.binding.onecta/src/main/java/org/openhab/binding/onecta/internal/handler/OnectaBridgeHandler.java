@@ -12,7 +12,7 @@
  */
 package org.openhab.binding.onecta.internal.handler;
 
-import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.*;
+import static org.openhab.binding.onecta.internal.config.OnectaAccountConfiguration.MIN_REFRESH_INTERVAL;
 
 import java.util.Collection;
 import java.util.List;
@@ -24,10 +24,16 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.onecta.internal.api.OnectaConnectionClient;
 import org.openhab.binding.onecta.internal.api.dto.units.Unit;
+import org.openhab.binding.onecta.internal.config.OnectaAccountConfiguration;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationForbiddenException;
+import org.openhab.binding.onecta.internal.exception.DaikinRateLimitException;
 import org.openhab.binding.onecta.internal.service.DeviceDiscoveryService;
-import org.openhab.core.thing.*;
+import org.openhab.core.thing.Bridge;
+import org.openhab.core.thing.ChannelUID;
+import org.openhab.core.thing.Thing;
+import org.openhab.core.thing.ThingStatus;
+import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.binding.BaseBridgeHandler;
 import org.openhab.core.thing.binding.ThingHandlerService;
 import org.openhab.core.types.Command;
@@ -47,6 +53,7 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
     private @Nullable ScheduledFuture<?> pollingJob;
 
     private final OnectaConnectionClient onectaConnectionClient;
+    private volatile @Nullable Runnable unitsListener;
 
     public OnectaBridgeHandler(Bridge bridge, OnectaConnectionClient onectaConnectionClient) {
         super(bridge);
@@ -55,6 +62,13 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
 
     public OnectaConnectionClient getConnectionClient() {
         return onectaConnectionClient;
+    }
+
+    /**
+     * @param unitsListener is called after each successful poll
+     */
+    public void setUnitsListener(@Nullable Runnable unitsListener) {
+        this.unitsListener = unitsListener;
     }
 
     public List<Unit> getUnits() {
@@ -68,6 +82,11 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
     @Override
     public void initialize() {
         logger.debug("initialize.");
+        if (getConfigAs(OnectaAccountConfiguration.class).refreshInterval < MIN_REFRESH_INTERVAL) {
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
+                    "@text/offline.refresh-interval-too-short [\"" + MIN_REFRESH_INTERVAL + "\"]");
+            return;
+        }
         updateStatus(ThingStatus.UNKNOWN);
 
         startPolling();
@@ -77,6 +96,7 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
     public void dispose() {
         logger.debug("Handler disposed.");
         stopPolling();
+        onectaConnectionClient.close();
     }
 
     /**
@@ -91,8 +111,7 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
 
     private synchronized void startPolling() {
         pollingJob = scheduler.scheduleWithFixedDelay(this::pollDevices, 0,
-                Integer.parseInt(thing.getConfiguration().get(CONFIG_PAR_REFRESHINTERVAL).toString()),
-                TimeUnit.SECONDS);
+                getConfigAs(OnectaAccountConfiguration.class).refreshInterval, TimeUnit.SECONDS);
     }
 
     private synchronized void stopPolling() {
@@ -116,8 +135,12 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
             onectaConnectionClient.refreshUnitsData();
         } catch (DaikinCommunicationForbiddenException e) {
             logger.debug("The Onecta account is not authorized", e);
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
-                    "@text/offline.account-not-authorized");
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.account-not-authorized");
+            return;
+        } catch (DaikinRateLimitException e) {
+            logger.debug("The Onecta units were not refreshed: {}", e.getMessage());
+            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR,
+                    "@text/offline.rate-limit-exceeded [\"" + e.getRetryAfterMinutes() + "\"]");
             return;
         } catch (DaikinCommunicationException e) {
             if (Thread.currentThread().isInterrupted()) {
@@ -125,17 +148,26 @@ public class OnectaBridgeHandler extends BaseBridgeHandler {
                 return;
             }
             logger.debug("Failed to refresh the Onecta units", e);
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
+            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
             return;
         } catch (RuntimeException e) {
             // must not escape, otherwise the scheduler silently stops polling
             logger.warn("Unexpected error while refreshing the Onecta units: {}", e.getMessage());
             logger.debug("Unexpected error while refreshing the Onecta units", e);
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
+            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
             return;
         }
         updateStatus(ThingStatus.ONLINE);
 
+        Runnable unitsListener = this.unitsListener;
+        if (unitsListener != null) {
+            try {
+                unitsListener.run();
+            } catch (RuntimeException e) {
+                logger.warn("Failed to discover the units: {}", e.getMessage());
+                logger.debug("Failed to discover the units", e);
+            }
+        }
         for (Thing thing : getThing().getThings()) {
             if (thing.isEnabled() && thing.getHandler() instanceof AbstractOnectaHandler handler) {
                 try {

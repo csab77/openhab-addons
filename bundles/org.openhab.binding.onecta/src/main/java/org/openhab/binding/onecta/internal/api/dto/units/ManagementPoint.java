@@ -36,7 +36,6 @@ public class ManagementPoint {
     private GatwaySubValueString wifiConnectionSSID;
     private GatwaySubValueInteger wifiConnectionStrength;
     private ConsumptionData consumptionData;
-    private DemandControl demandControl;
     private GatwaySubValueString econoMode;
     private FanControl fanControl;
     private HolidayMode holidayMode;
@@ -49,7 +48,6 @@ public class ManagementPoint {
     private Name name;
     private GatwaySubValueString onOffMode;
     private GatwaySubValueString operationMode;
-    private IconID targetTemperature;
     private GatwaySubValueString outdoorSilentMode;
     private GatwaySubValueString powerfulMode;
     private GatwaySubValueBoolean isPowerfulModeActive;
@@ -91,10 +89,6 @@ public class ManagementPoint {
 
     public GatwaySubValueBoolean getIsInErrorState() {
         return isInErrorState;
-    }
-
-    public GatwaySubValueBoolean getisInWarningState() {
-        return isInWarningState;
     }
 
     public GatwaySubValueBoolean getIsInInstallerState() {
@@ -147,10 +141,6 @@ public class ManagementPoint {
 
     public ConsumptionData getConsumptionData() {
         return consumptionData;
-    }
-
-    public DemandControl getDemandControl() {
-        return demandControl;
     }
 
     public HolidayMode getHolidayMode() {

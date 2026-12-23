@@ -19,6 +19,7 @@ import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstant
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,13 +30,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.openhab.binding.onecta.internal.DummyThing;
 import org.openhab.binding.onecta.internal.api.OnectaConnectionClient;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationForbiddenException;
+import org.openhab.binding.onecta.internal.exception.DaikinRateLimitException;
 import org.openhab.core.config.core.Configuration;
-import org.openhab.core.thing.*;
+import org.openhab.core.thing.Bridge;
+import org.openhab.core.thing.Thing;
+import org.openhab.core.thing.ThingStatus;
+import org.openhab.core.thing.ThingStatusDetail;
+import org.openhab.core.thing.ThingTypeUID;
+import org.openhab.core.thing.binding.ThingHandler;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
+import org.openhab.core.thing.binding.builder.ThingBuilder;
+import org.openhab.core.thing.binding.builder.ThingStatusInfoBuilder;
 
 /**
  *
@@ -45,8 +53,6 @@ import org.openhab.core.thing.binding.ThingHandlerCallback;
 @ExtendWith(MockitoExtension.class)
 public class OnectaBridgeHandlerTest {
 
-    public static final String USERID = "Userid";
-    public static final String PASSWORD = "Password";
     public static final String UNITID = "ThisIsAUnitID";
     private OnectaBridgeHandler handler;
     Map<String, Object> bridgeProperties = new HashMap<>();
@@ -70,7 +76,7 @@ public class OnectaBridgeHandlerTest {
 
     @BeforeEach
     public void setUp() {
-        bridgeProperties.put(CONFIG_PAR_REFRESHINTERVAL, "10");
+        bridgeProperties.put("refreshInterval", "600");
         bridgeProperties.put(CONFIG_PAR_UNITID, UNITID);
 
         thingConfiguration.setProperties(bridgeProperties);
@@ -191,7 +197,7 @@ public class OnectaBridgeHandlerTest {
     @Test
     public void pairingTriggersAPollWithoutWaitingForTheInterval() throws Exception {
         lenient().when(bridgeMock.getThings()).thenReturn(List.of());
-        bridgeProperties.put(CONFIG_PAR_REFRESHINTERVAL, "3600");
+        bridgeProperties.put("refreshInterval", "3600");
         thingConfiguration.setProperties(bridgeProperties);
         handler.initialize();
         verify(onectaConnectionClientMock, timeout(5000)).refreshUnitsData();
@@ -214,6 +220,48 @@ public class OnectaBridgeHandlerTest {
     }
 
     @Test
+    public void exceededRateLimitIsReportedWithTheWaitingTime() throws Exception {
+        doThrow(new DaikinRateLimitException(Duration.ofSeconds(61))).when(onectaConnectionClientMock)
+                .refreshUnitsData();
+
+        pollDevices();
+
+        verify(callbackMock).statusUpdated(eq(bridgeMock),
+                argThat(info -> info.getStatusDetail() == ThingStatusDetail.COMMUNICATION_ERROR
+                        && "@text/offline.rate-limit-exceeded [\"2\"]".equals(info.getDescription())));
+    }
+
+    @Test
+    public void tooShortRefreshIntervalIsAConfigurationError() {
+        bridgeProperties.put("refreshInterval", "60");
+        thingConfiguration.setProperties(bridgeProperties);
+
+        handler.initialize();
+
+        verify(callbackMock).statusUpdated(eq(bridgeMock),
+                argThat(info -> info.getStatusDetail() == ThingStatusDetail.CONFIGURATION_ERROR));
+        verifyNoInteractions(onectaConnectionClientMock);
+    }
+
+    @Test
+    public void unitsListenerIsCalledAfterSuccessfulPollsOnly() throws Exception {
+        Runnable listener = mock(Runnable.class);
+        doThrow(new IllegalStateException("discovery failed")).when(listener).run();
+        List<Thing> things = childThings(ThingStatus.ONLINE);
+        lenient().when(bridgeMock.getThings()).thenReturn(things);
+        doThrow(new DaikinCommunicationException("no route")).doNothing().when(onectaConnectionClientMock)
+                .refreshUnitsData();
+        handler.setUnitsListener(listener);
+
+        pollDevices();
+        verify(listener, never()).run();
+
+        pollDevices();
+        verify(listener).run();
+        verify(onectaDeviceHandlerMock).refreshDevice();
+    }
+
+    @Test
     public void removingTheBridgeRemovesItsTokens() {
         handler.handleRemoval();
 
@@ -232,8 +280,15 @@ public class OnectaBridgeHandlerTest {
     }
 
     private List<Thing> childThings(ThingStatus status) {
-        return List.of(new DummyThing(THING_TYPE_CLIMATECONTROL, onectaDeviceHandlerMock, status),
-                new DummyThing(THING_TYPE_GATEWAY, onectaGatewayHandlerMock, status),
-                new DummyThing(THING_TYPE_WATERTANK, onectaWaterTankHandlerMock, status));
+        return List.of(childThing(THING_TYPE_CLIMATECONTROL, onectaDeviceHandlerMock, status),
+                childThing(THING_TYPE_GATEWAY, onectaGatewayHandlerMock, status),
+                childThing(THING_TYPE_WATERTANK, onectaWaterTankHandlerMock, status));
+    }
+
+    private static Thing childThing(ThingTypeUID thingTypeUID, ThingHandler thingHandler, ThingStatus status) {
+        Thing thing = ThingBuilder.create(thingTypeUID, "unit").build();
+        thing.setHandler(thingHandler);
+        thing.setStatusInfo(ThingStatusInfoBuilder.create(status).build());
+        return thing;
     }
 }

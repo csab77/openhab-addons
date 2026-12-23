@@ -35,7 +35,7 @@ public interface OAuthTokenRefresher {
      * @throws TransientOAuthException if the token cannot be refreshed for a temporary reason
      * @throws OAuthException if the token cannot be refreshed and the account has to be paired again
      */
-    void refreshToken(String serviceHandle);
+    void refreshToken(String serviceHandle) throws OAuthException;
 
     /**
      * Gets the currently stored access token from persistent storage. An expired token is refreshed.
@@ -45,7 +45,7 @@ public interface OAuthTokenRefresher {
      * @throws TransientOAuthException if the token cannot be obtained for a temporary reason
      * @throws OAuthException if the token cannot be refreshed and the account has to be paired again
      */
-    Optional<String> getAccessTokenFromStorage(String serviceHandle);
+    Optional<String> getAccessTokenFromStorage(String serviceHandle) throws OAuthException;
 
     /**
      * Removes the tokens from persistent storage.
@@ -56,4 +56,11 @@ public interface OAuthTokenRefresher {
      * @param serviceHandle The service handle identifying the internal OAuth configuration.
      */
     void removeTokensFromStorage(String serviceHandle);
+
+    /**
+     * Releases the resources kept for the given service handle. The tokens stay in the persistent storage.
+     *
+     * @param serviceHandle The service handle identifying the internal OAuth configuration.
+     */
+    void release(String serviceHandle);
 }

@@ -21,6 +21,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
  */
 @NonNullByDefault
 public class DaikinCommunicationException extends IOException {
+    private static final long serialVersionUID = 1L;
 
     public DaikinCommunicationException(String message) {
         super(message);

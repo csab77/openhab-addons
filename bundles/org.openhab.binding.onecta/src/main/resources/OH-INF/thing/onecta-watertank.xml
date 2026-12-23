@@ -9,13 +9,13 @@
 			<bridge-type-ref id="account"/>
 		</supported-bridge-type-refs>
 
-		<label>Domestic Hot Water Tank</label>
-		<description>Daikin Onecta Domestic HotWater Tank</description>
-		<semantic-equipment-tag>Boiler</semantic-equipment-tag>
+		<label>Hot Water Tank</label>
+		<description>Domestic hot water tank connected to Daikin Onecta</description>
+		<semantic-equipment-tag>WaterHeater</semantic-equipment-tag>
 
 		<channel-groups>
 			<channel-group id="basic" typeId="basic-group-watertank"/>
-			<channel-group id="consumption-data-heating" typeId="consumption-data-heating-group"/>
+			<channel-group id="consumption-data-heating" typeId="consumption-data-heating-group-watertank"/>
 		</channel-groups>
 
 		<properties>
@@ -27,11 +27,11 @@
 		<config-description>
 			<parameter name="unitID" type="text" required="true">
 				<label>Unit ID</label>
-				<description>Daikin unit</description>
+				<description>ID of the unit in the Onecta cloud</description>
 			</parameter>
 			<parameter name="refreshDelay" type="integer" unit="s" min="5">
 				<label>Refresh Delay</label>
-				<description>Channel refresh delay after update command in sec</description>
+				<description>Time in which a channel ignores the polled data after a command</description>
 				<default>15</default>
 			</parameter>
 		</config-description>
@@ -39,7 +39,7 @@
 
 	<channel-group-type id="basic-group-watertank">
 		<label>Basic</label>
-		<description>BasicGroup related information</description>
+		<description>Basic data and controls of the hot water tank</description>
 		<channels>
 			<channel id="power" typeId="hwt-power"/>
 			<channel id="error-code" typeId="hwt-error-code"/>
@@ -48,7 +48,6 @@
 			<channel id="is-in-warning-state" typeId="hwt-is-in-warning-state"/>
 			<channel id="is-in-installer-state" typeId="hwt-is-in-installer-state"/>
 			<channel id="is-in-emergency-state" typeId="hwt-is-in-emergency-state"/>
-
 			<channel id="powerful-mode" typeId="hwt-powerful-mode"/>
 			<channel id="heatup-mode" typeId="hwt-heatup-mode"/>
 			<channel id="tank-temperature" typeId="hwt-tank-temperature"/>
@@ -64,22 +63,12 @@
 	<channel-type id="hwt-power">
 		<item-type>Switch</item-type>
 		<label>Power</label>
-		<description>Power for the AC unit</description>
+		<description>Switches the hot water tank on and off</description>
 		<category>Switch</category>
 		<tags>
-			<tag>Switch</tag>
-			<tag>Power</tag>
+			<point>Switch</point>
+			<property>Power</property>
 		</tags>
-	</channel-type>
-
-	<channel-type id="hwt-name">
-		<item-type>String</item-type>
-		<label>Name</label>
-		<description>Name</description>
-		<tags>
-			<tag>Info</tag>
-		</tags>
-		<state readOnly="true"/>
 	</channel-type>
 
 	<channel-type id="hwt-error-code">
@@ -87,7 +76,8 @@
 		<label>Error Code</label>
 		<description>Error code</description>
 		<tags>
-			<tag>Info</tag>
+			<point>Status</point>
+			<property>Info</property>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -97,8 +87,8 @@
 		<label>Holiday Mode</label>
 		<description>Is holiday mode active</description>
 		<tags>
-			<tag>Switch</tag>
-			<tag>Info</tag>
+			<point>Status</point>
+			<property>Info</property>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -108,8 +98,8 @@
 		<label>Error State</label>
 		<description>Is in error state</description>
 		<tags>
-			<tag>Switch</tag>
-			<tag>Info</tag>
+			<point>Status</point>
+			<property>Info</property>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -119,8 +109,8 @@
 		<label>Installer State</label>
 		<description>Is in installer state</description>
 		<tags>
-			<tag>Switch</tag>
-			<tag>Info</tag>
+			<point>Status</point>
+			<property>Info</property>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -130,8 +120,8 @@
 		<label>Emergency State</label>
 		<description>Is in emergency state</description>
 		<tags>
-			<tag>Switch</tag>
-			<tag>Info</tag>
+			<point>Status</point>
+			<property>Info</property>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -141,21 +131,20 @@
 		<label>Warning State</label>
 		<description>Is in warning State</description>
 		<tags>
-			<tag>Switch</tag>
-			<tag>Info</tag>
+			<point>Status</point>
+			<property>Info</property>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
 
 	<channel-type id="hwt-powerful-mode">
 		<item-type>Switch</item-type>
-		<label>Powerful mode</label>
+		<label>Powerful Mode</label>
 		<description>Powerful mode</description>
 		<tags>
-			<tag>Switch</tag>
-			<tag>Info</tag>
+			<point>Switch</point>
+			<property>Mode</property>
 		</tags>
-		<state readOnly="false"/>
 	</channel-type>
 
 	<channel-type id="hwt-heatup-mode">
@@ -163,15 +152,14 @@
 		<label>Heatup Mode</label>
 		<description>Heatup mode</description>
 		<tags>
-			<tag>Control</tag>
-			<tag>Mode</tag>
+			<point>Control</point>
+			<property>Mode</property>
 		</tags>
 		<state readOnly="true">
 			<options>
 				<option value="REHEATONLY">Reheat only</option>
 				<option value="SCHEDULEONLY">Schedule only</option>
 				<option value="REHEATSCHEDULE">Reheat schedule</option>
-				<option value="UNKNOWN">Unknown</option>
 			</options>
 		</state>
 	</channel-type>
@@ -182,8 +170,8 @@
 		<description>Tank temperature</description>
 		<category>Temperature</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Temperature</tag>
+			<point>Measurement</point>
+			<property>Temperature</property>
 		</tags>
 		<state readOnly="true"/>
 	</channel-type>
@@ -193,8 +181,8 @@
 		<label>Operation Mode</label>
 		<description>Operation mode</description>
 		<tags>
-			<tag>Control</tag>
-			<tag>Mode</tag>
+			<point>Control</point>
+			<property>Mode</property>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -208,8 +196,8 @@
 		<label>Setpoint Mode</label>
 		<description>Set point mode</description>
 		<tags>
-			<tag>Control</tag>
-			<tag>Mode</tag>
+			<point>Control</point>
+			<property>Mode</property>
 		</tags>
 		<state readOnly="true">
 			<options>
@@ -225,51 +213,51 @@
 		<description>Thermostat temperature setpoint</description>
 		<category>Temperature</category>
 		<tags>
-			<tag>Setpoint</tag>
-			<tag>Temperature</tag>
+			<point>Setpoint</point>
+			<property>Temperature</property>
 		</tags>
-		<state pattern="%.1d %unit%"/>
+		<state pattern="%.1f %unit%"/>
 	</channel-type>
 
 	<channel-type id="hwt-setpoint-temp-min">
 		<item-type unitHint="°C">Number:Temperature</item-type>
-		<label>Setpoint Min Value</label>
+		<label>Setpoint Minimum</label>
 		<description>The set point min temperature</description>
 		<category>Temperature</category>
 		<tags>
-			<tag>Status</tag>
-			<tag>Temperature</tag>
+			<point>Status</point>
+			<property>Temperature</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
 
 	<channel-type id="hwt-setpoint-temp-max">
 		<item-type unitHint="°C">Number:Temperature</item-type>
-		<label>Setpoint Max Value</label>
+		<label>Setpoint Maximum</label>
 		<description>The set point max temperature</description>
 		<category>Temperature</category>
 		<tags>
-			<tag>Status</tag>
-			<tag>Temperature</tag>
+			<point>Status</point>
+			<property>Temperature</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
 
 	<channel-type id="hwt-setpoint-temp-step">
 		<item-type unitHint="°C">Number:Temperature</item-type>
-		<label>Setpoint Value Steps</label>
+		<label>Setpoint Step</label>
 		<description>The setpoint temperature value steps</description>
 		<category>Temperature</category>
 		<tags>
-			<tag>Status</tag>
-			<tag>Temperature</tag>
+			<point>Status</point>
+			<property>Temperature</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
 
-	<channel-group-type id="consumption-data-heating-group">
-		<label>Consumption data heating</label>
-		<description>Consumption data heating</description>
+	<channel-group-type id="consumption-data-heating-group-watertank">
+		<label>Heating Consumption</label>
+		<description>Heating Consumption</description>
 		<channels>
 			<channel id="energy-heating-day-0" typeId="hwt-energy-heating-day-0"/>
 			<channel id="energy-heating-day-1" typeId="hwt-energy-heating-day-1"/>
@@ -295,7 +283,6 @@
 			<channel id="energy-heating-day-21" typeId="hwt-energy-heating-day-21"/>
 			<channel id="energy-heating-day-22" typeId="hwt-energy-heating-day-22"/>
 			<channel id="energy-heating-day-23" typeId="hwt-energy-heating-day-23"/>
-
 			<channel id="energy-heating-week-0" typeId="hwt-energy-heating-week-0"/>
 			<channel id="energy-heating-week-1" typeId="hwt-energy-heating-week-1"/>
 			<channel id="energy-heating-week-2" typeId="hwt-energy-heating-week-2"/>
@@ -310,7 +297,6 @@
 			<channel id="energy-heating-week-11" typeId="hwt-energy-heating-week-11"/>
 			<channel id="energy-heating-week-12" typeId="hwt-energy-heating-week-12"/>
 			<channel id="energy-heating-week-13" typeId="hwt-energy-heating-week-13"/>
-
 			<channel id="energy-heating-month-0" typeId="hwt-energy-heating-month-0"/>
 			<channel id="energy-heating-month-1" typeId="hwt-energy-heating-month-1"/>
 			<channel id="energy-heating-month-2" typeId="hwt-energy-heating-month-2"/>
@@ -335,7 +321,6 @@
 			<channel id="energy-heating-month-21" typeId="hwt-energy-heating-month-21"/>
 			<channel id="energy-heating-month-22" typeId="hwt-energy-heating-month-22"/>
 			<channel id="energy-heating-month-23" typeId="hwt-energy-heating-month-23"/>
-
 			<channel id="energy-heating-current-day" typeId="hwt-energy-heating-current-day"/>
 			<channel id="energy-heating-current-year" typeId="hwt-energy-heating-current-year"/>
 		</channels>
@@ -347,8 +332,8 @@
 		<description>The energy usage for heating last year January</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -358,8 +343,8 @@
 		<description>The energy usage for heating last year February</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -369,8 +354,8 @@
 		<description>The energy usage for heating last year March</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -380,8 +365,8 @@
 		<description>The energy usage for heating last year April</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -391,8 +376,8 @@
 		<description>The energy usage for heating last year May</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -402,8 +387,8 @@
 		<description>The energy usage for heating last year June</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -413,8 +398,8 @@
 		<description>The energy usage for heating last year July</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -424,8 +409,8 @@
 		<description>The energy usage for heating last year August</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -435,8 +420,8 @@
 		<description>The energy usage for heating last year September</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -446,8 +431,8 @@
 		<description>The energy usage for heating last year October</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -457,8 +442,8 @@
 		<description>The energy usage for heating last year November</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -468,8 +453,8 @@
 		<description>The energy usage for heating last year December</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -479,8 +464,8 @@
 		<description>The energy usage for heating current year January</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -490,8 +475,8 @@
 		<description>The energy usage for heating current year February</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -501,8 +486,8 @@
 		<description>The energy usage for heating current year March</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -512,8 +497,8 @@
 		<description>The energy usage for heating current year April</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -523,8 +508,8 @@
 		<description>The energy usage for heating current year May</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -534,8 +519,8 @@
 		<description>The energy usage for heating current year June</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -545,8 +530,8 @@
 		<description>The energy usage for heating current year July</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -556,8 +541,8 @@
 		<description>The energy usage for heating current year August</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -567,8 +552,8 @@
 		<description>The energy usage for heating current year September</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -578,8 +563,8 @@
 		<description>The energy usage for heating current year October</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -589,8 +574,8 @@
 		<description>The energy usage for heating current year November</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -600,8 +585,8 @@
 		<description>The energy usage for heating current year December</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -612,8 +597,8 @@
 		<description>The energy usage for heating current day total</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -623,164 +608,8 @@
 		<description>The energy usage for heating current year total</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-
-	<channel-type id="hwt-energy-heating-week-0" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Mon-1</label>
-		<description>The energy usage for heating last week Monday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-1" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Tue-1</label>
-		<description>The energy usage for heating last week Tuesday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-2" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Wed-1</label>
-		<description>The energy usage for heating last week Wednesday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-3" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Thu-1</label>
-		<description>The energy usage for heating last week Thursday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-4" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Fri-1</label>
-		<description>The energy usage for heating last week Friday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-5" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Sat-1</label>
-		<description>The energy usage for heating last week Saturday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-6" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Sun-1</label>
-		<description>The energy usage for heating last week Sunday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-
-	<channel-type id="hwt-energy-heating-week-7" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Mon</label>
-		<description>The energy usage for heating current week Monday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-8" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Tue</label>
-		<description>The energy usage for heating current week Tuesday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-9" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Wed</label>
-		<description>The energy usage for heating current week Wednesday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-10" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Thu</label>
-		<description>The energy usage for heating current week Thursday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-11" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Fri</label>
-		<description>The energy usage for heating current week Friday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-12" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Sat</label>
-		<description>The energy usage for heating current week Saturday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
-		</tags>
-		<state readOnly="true" pattern="%.1f %unit%"/>
-	</channel-type>
-	<channel-type id="hwt-energy-heating-week-13" advanced="true">
-		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Sun</label>
-		<description>The energy usage for heating current week Sunday</description>
-		<category>Energy</category>
-		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -791,8 +620,8 @@
 		<description>The energy usage for heating yesterday (00:00 - 02:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -802,8 +631,8 @@
 		<description>The energy usage for heating yesterday (02:00 - 04:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -813,8 +642,8 @@
 		<description>The energy usage for heating yesterday (04:00 - 06:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -824,8 +653,8 @@
 		<description>The energy usage for heating yesterday (06:00 - 08:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -835,8 +664,8 @@
 		<description>The energy usage for heating yesterday (08:00 - 10:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -846,8 +675,8 @@
 		<description>The energy usage for heating yesterday (10:00 - 12:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -857,8 +686,8 @@
 		<description>The energy usage for heating yesterday (12:00 - 14:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -868,8 +697,8 @@
 		<description>The energy usage for heating yesterday (14:00 - 16:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -879,8 +708,8 @@
 		<description>The energy usage for heating yesterday (16:00 - 18:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -890,8 +719,8 @@
 		<description>The energy usage for heating yesterday (18:00 - 20:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -901,8 +730,8 @@
 		<description>The energy usage for heating yesterday (20:00 - 22:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -912,8 +741,8 @@
 		<description>The energy usage for heating yesterday (22:00 - 24:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -923,8 +752,8 @@
 		<description>The energy usage for heating today (00:00 - 02:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -934,8 +763,8 @@
 		<description>The energy usage for heating today (02:00 - 04:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -945,8 +774,8 @@
 		<description>The energy usage for heating today (04:00 - 06:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -956,8 +785,8 @@
 		<description>The energy usage for heating today (06:00 - 08:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -967,8 +796,8 @@
 		<description>The energy usage for heating today (08:00 - 10:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -978,8 +807,8 @@
 		<description>The energy usage for heating today (10:00 - 12:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -989,8 +818,8 @@
 		<description>The energy usage for heating today (12:00 - 14:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -1000,8 +829,8 @@
 		<description>The energy usage for heating today (14:00 - 16:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -1011,8 +840,8 @@
 		<description>The energy usage for heating today (16:00 - 18:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -1022,8 +851,8 @@
 		<description>The energy usage for heating today (18:00 - 20:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -1033,8 +862,8 @@
 		<description>The energy usage for heating today (20:00 - 22:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
@@ -1044,166 +873,178 @@
 		<description>The energy usage for heating today (22:00 - 24:00)</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
 
-	<channel-type id="hwt-energyheatingthisweek" advanced="true">
+	<channel-type id="hwt-energy-heating-week-0" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Week</label>
-		<description>The energy usage for heating this week</description>
+		<label>Energy Heating Mon-1</label>
+		<description>The energy usage for heating last week Monday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
 
-	<channel-type id="hwt-energyheatinglastweek" advanced="true">
+	<channel-type id="hwt-energy-heating-week-1" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Week-1</label>
-		<description>The energy usage for heating last week</description>
+		<label>Energy Heating Tue-1</label>
+		<description>The energy usage for heating last week Tuesday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
 
-	<channel-type id="hwt-energy-heating-current-year-1" advanced="true">
+	<channel-type id="hwt-energy-heating-week-2" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Jan</label>
-		<description>The energy usage for heating this year January</description>
+		<label>Energy Heating Wed-1</label>
+		<description>The energy usage for heating last week Wednesday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
-	<channel-type id="hwt-energy-heating-current-year-2" advanced="true">
+
+	<channel-type id="hwt-energy-heating-week-3" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Feb</label>
-		<description>The energy usage for heating this year February</description>
+		<label>Energy Heating Thu-1</label>
+		<description>The energy usage for heating last week Thursday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
-	<channel-type id="hwt-energy-heating-current-year-3" advanced="true">
+
+	<channel-type id="hwt-energy-heating-week-4" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Mar</label>
-		<description>The energy usage for heating this year March</description>
+		<label>Energy Heating Fri-1</label>
+		<description>The energy usage for heating last week Friday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
-	<channel-type id="hwt-energy-heating-current-year-4" advanced="true">
+
+	<channel-type id="hwt-energy-heating-week-5" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Apr</label>
-		<description>The energy usage for heating this year April</description>
+		<label>Energy Heating Sat-1</label>
+		<description>The energy usage for heating last week Saturday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
-	<channel-type id="hwt-energy-heating-current-year-5" advanced="true">
+
+	<channel-type id="hwt-energy-heating-week-6" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating May</label>
-		<description>The energy usage for heating this year May</description>
+		<label>Energy Heating Sun-1</label>
+		<description>The energy usage for heating last week Sunday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
-	<channel-type id="hwt-energy-heating-current-year-6" advanced="true">
+
+	<channel-type id="hwt-energy-heating-week-7" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Jun</label>
-		<description>The energy usage for heating this year June</description>
+		<label>Energy Heating Mon</label>
+		<description>The energy usage for heating current week Monday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
-	<channel-type id="hwt-energy-heating-current-year-7" advanced="true">
+
+	<channel-type id="hwt-energy-heating-week-8" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Jul</label>
-		<description>The energy usage for heating this year July</description>
+		<label>Energy Heating Tue</label>
+		<description>The energy usage for heating current week Tuesday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
-	<channel-type id="hwt-energy-heating-current-year-8" advanced="true">
+
+	<channel-type id="hwt-energy-heating-week-9" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Aug</label>
-		<description>The energy usage for heating this year August</description>
+		<label>Energy Heating Wed</label>
+		<description>The energy usage for heating current week Wednesday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
-	<channel-type id="hwt-energy-heating-current-year-9" advanced="true">
+
+	<channel-type id="hwt-energy-heating-week-10" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Sep</label>
-		<description>The energy usage for heating this year September</description>
+		<label>Energy Heating Thu</label>
+		<description>The energy usage for heating current week Thursday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
-	<channel-type id="hwt-energy-heating-current-year-10" advanced="true">
+
+	<channel-type id="hwt-energy-heating-week-11" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Oct</label>
-		<description>The energy usage for heating this year October</description>
+		<label>Energy Heating Fri</label>
+		<description>The energy usage for heating current week Friday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
-	<channel-type id="hwt-energy-heating-current-year-11" advanced="true">
+
+	<channel-type id="hwt-energy-heating-week-12" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Nov</label>
-		<description>The energy usage for heating this year November</description>
+		<label>Energy Heating Sat</label>
+		<description>The energy usage for heating current week Saturday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
-	<channel-type id="hwt-energy-heating-current-year-12" advanced="true">
+
+	<channel-type id="hwt-energy-heating-week-13" advanced="true">
 		<item-type unitHint="kWh">Number:Energy</item-type>
-		<label>Energy Heating Dec</label>
-		<description>The energy usage for heating this year December</description>
+		<label>Energy Heating Sun</label>
+		<description>The energy usage for heating current week Sunday</description>
 		<category>Energy</category>
 		<tags>
-			<tag>Measurement</tag>
-			<tag>Power</tag>
+			<point>Measurement</point>
+			<property>Energy</property>
 		</tags>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
+
 </thing:thing-descriptions>

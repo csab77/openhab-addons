@@ -25,12 +25,16 @@ import java.util.Objects;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openhab.binding.onecta.internal.api.Enums;
 import org.openhab.binding.onecta.internal.api.OnectaConnectionClient;
 import org.openhab.binding.onecta.internal.api.dto.units.Unit;
 import org.openhab.binding.onecta.internal.api.dto.units.Units;
+import org.openhab.binding.onecta.internal.exception.DaikinCommandRejectedException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
 
 import com.google.gson.Gson;
@@ -48,6 +52,10 @@ import com.google.gson.JsonParser;
 @ExtendWith(MockitoExtension.class)
 public class DataTransportServiceTest {
 
+    private static final String VERTICAL_ONLY = "1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6";
+    private static final String BOTH_DIRECTIONS = "5e41c4af-a5b8-4175-ac76-a1b2c3d4e5f6";
+    private static final String HEAT_PUMP = "c9cd8376-a32d-423b-acff-a1b2c3d4e5f6";
+
     private DataTransportService dataTransportService;
     private String jsonString;
     private static JsonArray rawData = new JsonArray();
@@ -58,7 +66,6 @@ public class DataTransportServiceTest {
 
     @BeforeEach
     public void setUp() throws IOException {
-
         jsonString = new String(Files.readAllBytes(Paths.get("src/test/resources/aircoUnits.json")),
                 StandardCharsets.UTF_8);
         rawData = JsonParser.parseString(jsonString).getAsJsonArray();
@@ -67,19 +74,18 @@ public class DataTransportServiceTest {
 
     @Test
     public void firstClimateControlTest() {
-        final String UNITID = "1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6";
-        dataTransportService = new DataTransportService(UNITID, Enums.ManagementPoint.CLIMATECONTROL,
+        final String unitId = "1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6";
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL,
                 () -> onectaConnectionClientMock);
 
-        when(onectaConnectionClientMock.getUnit(UNITID)).thenReturn(onectaData.findById(UNITID));
+        when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
         dataTransportService.refreshUnit();
 
-        assertEquals("climateControl", dataTransportService.getEmbeddedId());
         assertEquals(true, dataTransportService.isAvailable());
         assertEquals(Enums.OperationMode.COLD, dataTransportService.getCurrentOperationMode());
         assertEquals(Enums.FanSpeed.AUTO, dataTransportService.getCurrentFanspeed());
-        assertEquals(Enums.FanMovementHor.NOTAVAILABLE, dataTransportService.getCurrentFanDirectionHor());
+        assertNull(dataTransportService.getCurrentFanDirectionHor());
         assertEquals(Enums.FanMovementVer.SWING, dataTransportService.getCurrentFanDirectionVer());
         assertEquals(Enums.FanMovement.VERTICAL, dataTransportService.getCurrentFanDirection());
         assertEquals("off", dataTransportService.getPowerOnOff());
@@ -98,11 +104,10 @@ public class DataTransportServiceTest {
         assertEquals((float) 55.0, dataTransportService.getIndoorHumidity());
         assertEquals("2023-07-30T08:31:10.853Z", dataTransportService.getTimeStamp().toString());
         assertEquals("on", dataTransportService.getStreamerMode());
-        assertEquals("OFF", dataTransportService.getHolidayMode());
+        assertEquals(false, dataTransportService.getHolidayMode());
 
         assertEquals(false, dataTransportService.getIsHolidayModeActive());
         assertEquals(false, dataTransportService.getIsHolidayModeActive());
-        assertEquals(false, dataTransportService.getIsPowerfulModeActive());
         assertEquals(null, dataTransportService.getIsInEmergencyState());
 
         assertArrayEquals((new Float[] { 0f, 0f, 0f, 0f, 0f, 0f, 0.1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.1f, 0f, 0f,
@@ -122,10 +127,10 @@ public class DataTransportServiceTest {
 
     @Test
     public void secondClimateControlTest() {
-        final String UNITID = "5e41c4af-a5b8-4175-ac76-a1b2c3d4e5f6";
-        dataTransportService = new DataTransportService(UNITID, Enums.ManagementPoint.CLIMATECONTROL,
+        final String unitId = "5e41c4af-a5b8-4175-ac76-a1b2c3d4e5f6";
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL,
                 () -> onectaConnectionClientMock);
-        when(onectaConnectionClientMock.getUnit(UNITID)).thenReturn(onectaData.findById(UNITID));
+        when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
         dataTransportService.refreshUnit();
 
@@ -137,17 +142,16 @@ public class DataTransportServiceTest {
 
     @Test
     public void firstGatewayControlTest() {
-        final String UNITID = "1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6";
-        dataTransportService = new DataTransportService(UNITID, Enums.ManagementPoint.GATEWAY,
+        final String unitId = "1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6";
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.GATEWAY,
                 () -> onectaConnectionClientMock);
 
-        when(onectaConnectionClientMock.getUnit(UNITID)).thenReturn(onectaData.findById(UNITID));
+        when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
         dataTransportService.refreshUnit();
 
         assertEquals(true, dataTransportService.getDaylightSavingTimeEnabled());
-        assertEquals("1_24_0", dataTransportService.getFirmwareVerion());
-        assertEquals(true, dataTransportService.getIsFirmwareUpdateSupported());
+        assertEquals("1_24_0", dataTransportService.getFirmwareVersion());
         assertEquals(false, dataTransportService.getIsInErrorState());
         assertEquals("foutje", dataTransportService.getErrorCode());
         assertEquals(false, dataTransportService.getIsInErrorState());
@@ -158,17 +162,17 @@ public class DataTransportServiceTest {
         assertEquals("0000000001234567", dataTransportService.getSerialNumber());
         assertEquals("DaikinAP33905", dataTransportService.getSsid());
         assertEquals("Europe/Amsterdam", dataTransportService.getTimeZone());
-        assertEquals("Goliath", dataTransportService.getWifiConectionSSid());
-        assertEquals(-51, dataTransportService.getWifiConectionStrength());
+        assertEquals("Goliath", dataTransportService.getWifiConnectionSsid());
+        assertEquals(-51, dataTransportService.getWifiConnectionStrength());
         assertEquals("BRP069C4x", dataTransportService.getModelInfo());
     }
 
     @Test
     public void hotWaterTankCLIMATECONTROLTest() {
-        final String UNITID = "c9cd8376-a32d-423b-acff-a1b2c3d4e5f6";
-        dataTransportService = new DataTransportService(UNITID, Enums.ManagementPoint.WATERTANK,
+        final String unitId = "c9cd8376-a32d-423b-acff-a1b2c3d4e5f6";
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.WATERTANK,
                 () -> onectaConnectionClientMock);
-        when(onectaConnectionClientMock.getUnit(UNITID)).thenReturn(onectaData.findById(UNITID));
+        when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
         dataTransportService.refreshUnit();
 
@@ -211,77 +215,137 @@ public class DataTransportServiceTest {
 
     @Test
     public void settersClimatecontrolTest() throws DaikinCommunicationException {
-        final String UNITID = "1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6";
-        final Enums.ManagementPoint MANAGEMENTPOINT = Enums.ManagementPoint.CLIMATECONTROL;
+        final String unitId = "1ce8c13f-5271-4343-ac9f-a1b2c3d4e5f6";
+        final Enums.ManagementPoint managementPoint = Enums.ManagementPoint.CLIMATECONTROL;
 
-        dataTransportService = new DataTransportService(UNITID, MANAGEMENTPOINT, () -> onectaConnectionClientMock);
-        when(onectaConnectionClientMock.getUnit(UNITID)).thenReturn(onectaData.findById(UNITID));
+        dataTransportService = new DataTransportService(unitId, managementPoint, () -> onectaConnectionClientMock);
+        when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
         dataTransportService.refreshUnit();
 
         dataTransportService.setCurrentOperationMode(Enums.OperationMode.AUTO);
-        verify(onectaConnectionClientMock).setCurrentOperationMode(UNITID, MANAGEMENTPOINT.getValue(),
+        verify(onectaConnectionClientMock).setCurrentOperationMode(unitId, managementPoint.getValue(),
                 Enums.OperationMode.AUTO);
 
         dataTransportService.setFanSpeed(Enums.FanSpeed.LEVEL_3);
-        verify(onectaConnectionClientMock).setFanSpeed(UNITID, MANAGEMENTPOINT.getValue(), Enums.OperationMode.COLD,
+        verify(onectaConnectionClientMock).setFanSpeed(unitId, managementPoint.getValue(), Enums.OperationMode.COLD,
                 Enums.FanSpeed.LEVEL_3);
 
-        dataTransportService.setCurrentFanDirection(Enums.FanMovement.VERTICAL_AND_HORIZONTAL);
-        verify(onectaConnectionClientMock).setCurrentFanDirection(UNITID, MANAGEMENTPOINT.getValue(),
-                Enums.OperationMode.COLD, Enums.FanMovement.VERTICAL_AND_HORIZONTAL);
-
-        dataTransportService.setCurrentFanDirectionHor(Enums.FanMovementHor.SWING);
-        verify(onectaConnectionClientMock).setCurrentFanDirectionHor(UNITID, MANAGEMENTPOINT.getValue(),
-                Enums.OperationMode.COLD, Enums.FanMovementHor.SWING);
-
-        dataTransportService.setCurrentFanDirectionVer(Enums.FanMovementVer.WINDNICE);
-        verify(onectaConnectionClientMock).setCurrentFanDirectionVer(UNITID, MANAGEMENTPOINT.getValue(),
-                Enums.OperationMode.COLD, Enums.FanMovementVer.WINDNICE);
-
         dataTransportService.setPowerOnOff(Enums.OnOff.OFF);
-        verify(onectaConnectionClientMock).setPowerOnOff(UNITID, MANAGEMENTPOINT.getValue(), Enums.OnOff.OFF);
+        verify(onectaConnectionClientMock).setPowerOnOff(unitId, managementPoint.getValue(), Enums.OnOff.OFF);
 
         dataTransportService.setPowerfulModeOnOff(Enums.OnOff.OFF);
-        verify(onectaConnectionClientMock).setPowerfulModeOnOff(UNITID, MANAGEMENTPOINT.getValue(), Enums.OnOff.OFF);
+        verify(onectaConnectionClientMock).setPowerfulModeOnOff(unitId, managementPoint.getValue(), Enums.OnOff.OFF);
 
         dataTransportService.setEconoMode(Enums.OnOff.OFF);
-        verify(onectaConnectionClientMock).setEconoMode(UNITID, MANAGEMENTPOINT.getValue(), Enums.OnOff.OFF);
+        verify(onectaConnectionClientMock).setEconoMode(unitId, managementPoint.getValue(), Enums.OnOff.OFF);
 
         dataTransportService.setStreamerMode(Enums.OnOff.OFF);
-        verify(onectaConnectionClientMock).setStreamerMode(UNITID, MANAGEMENTPOINT.getValue(), Enums.OnOff.OFF);
-
-        dataTransportService.setHolidayMode(Enums.OnOff.OFF);
-        verify(onectaConnectionClientMock).setHolidayMode(UNITID, MANAGEMENTPOINT.getValue(), Enums.OnOff.OFF);
+        verify(onectaConnectionClientMock).setStreamerMode(unitId, managementPoint.getValue(), Enums.OnOff.OFF);
 
         dataTransportService.setCurrentTemperatureSet(20f);
-        dataTransportService.setCurrentTemperatureSet(50f);
-        verify(onectaConnectionClientMock, times(1)).setCurrentTemperatureRoomSet(UNITID, MANAGEMENTPOINT.getValue(),
+        assertThrows(DaikinCommandRejectedException.class, () -> dataTransportService.setCurrentTemperatureSet(50f));
+        verify(onectaConnectionClientMock, times(1)).setCurrentTemperatureRoomSet(unitId, managementPoint.getValue(),
                 Enums.OperationMode.COLD, 20f);
     }
 
     @Test
     public void settersWaterTankCLIMATECONTROLTest() throws DaikinCommunicationException {
-        final String UNITID = "c9cd8376-a32d-423b-acff-a1b2c3d4e5f6";
-        final Enums.ManagementPoint MANAGEMENTPOINT = Enums.ManagementPoint.WATERTANK;
+        final String unitId = "c9cd8376-a32d-423b-acff-a1b2c3d4e5f6";
+        final Enums.ManagementPoint managementPoint = Enums.ManagementPoint.WATERTANK;
 
-        dataTransportService = new DataTransportService(UNITID, MANAGEMENTPOINT, () -> onectaConnectionClientMock);
-        when(onectaConnectionClientMock.getUnit(UNITID)).thenReturn(onectaData.findById(UNITID));
+        dataTransportService = new DataTransportService(unitId, managementPoint, () -> onectaConnectionClientMock);
+        when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
 
         dataTransportService.refreshUnit();
 
-        dataTransportService.setCurrentTankTemperatureSet(20f);
-        dataTransportService.setCurrentTankTemperatureSet(90f);
-        verify(onectaConnectionClientMock, times(1)).setCurrentTemperatureHotWaterSet(UNITID, "2",
-                Enums.OperationMode.HEAT, 20f);
+        dataTransportService.setCurrentTankTemperatureSet(45f);
+        verify(onectaConnectionClientMock).setCurrentTemperatureHotWaterSet(unitId, "2", Enums.OperationMode.HEAT, 45f);
 
-        dataTransportService.setSetpointLeavingWaterTemperature(20f);
-        verify(onectaConnectionClientMock, times(1)).setSetpointLeavingWaterTemperature(UNITID, "2",
-                Enums.OperationMode.HEAT, 20f);
+        assertThrows(DaikinCommandRejectedException.class,
+                () -> dataTransportService.setCurrentTankTemperatureSet(20f));
+        assertThrows(DaikinCommandRejectedException.class,
+                () -> dataTransportService.setCurrentTankTemperatureSet(90f));
+        // the tank has no leaving water
+        assertThrows(DaikinCommandRejectedException.class,
+                () -> dataTransportService.setSetpointLeavingWaterTemperature(45f));
+        verifyNoMoreInteractions(onectaConnectionClientMock);
+    }
 
-        dataTransportService.setSetpointLeavingWaterOffset(20f);
-        verify(onectaConnectionClientMock, times(1)).setSetpointLeavingWaterOffset(UNITID, "2",
-                Enums.OperationMode.HEAT, 20f);
+    @Test
+    public void leavingWaterSetpointsAreSent() throws DaikinCommunicationException {
+        useReportedUnit(HEAT_PUMP);
+
+        dataTransportService.setSetpointLeavingWaterTemperature(12f);
+        dataTransportService.setSetpointLeavingWaterOffset(-3f);
+
+        verify(onectaConnectionClientMock).setSetpointLeavingWaterTemperature(HEAT_PUMP, "1", Enums.OperationMode.COLD,
+                12f);
+        verify(onectaConnectionClientMock).setSetpointLeavingWaterOffset(HEAT_PUMP, "1", Enums.OperationMode.COLD, -3f);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "20.0, 20.0", "20.2, 20.0", "20.3, 20.5", "17.8, 18.0", "32.2, 32.0" })
+    public void setpointIsRoundedToTheSteps(float value, float expected) throws DaikinCommunicationException {
+        useReportedUnit(VERTICAL_ONLY);
+
+        dataTransportService.setCurrentTemperatureSet(value);
+
+        verify(onectaConnectionClientMock).setCurrentTemperatureRoomSet(VERTICAL_ONLY, "climateControl",
+                Enums.OperationMode.COLD, expected);
+    }
+
+    @Test
+    public void bothFanDirectionsAreSent() throws DaikinCommunicationException {
+        useReportedUnit(BOTH_DIRECTIONS);
+
+        dataTransportService.setCurrentFanDirection(Enums.FanMovement.VERTICAL_AND_HORIZONTAL_EXTRA);
+
+        verify(onectaConnectionClientMock).setCurrentFanDirectionHor(BOTH_DIRECTIONS, "climateControl",
+                Enums.OperationMode.COLD, Enums.FanMovementHor.SWING);
+        verify(onectaConnectionClientMock).setCurrentFanDirectionVer(BOTH_DIRECTIONS, "climateControl",
+                Enums.OperationMode.COLD, Enums.FanMovementVer.WINDNICE);
+    }
+
+    @Test
+    public void missingFanDirectionIsLeftOut() throws DaikinCommunicationException {
+        useReportedUnit(VERTICAL_ONLY);
+
+        dataTransportService.setCurrentFanDirection(Enums.FanMovement.VERTICAL);
+
+        verify(onectaConnectionClientMock).setCurrentFanDirectionVer(VERTICAL_ONLY, "climateControl",
+                Enums.OperationMode.COLD, Enums.FanMovementVer.SWING);
+        verifyNoMoreInteractions(onectaConnectionClientMock);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Enums.FanMovement.class, names = { "HORIZONTAL", "VERTICAL_AND_HORIZONTAL", "VERTICAL_EXTRA" })
+    public void unsupportedFanDirectionIsNotSentPartially(Enums.FanMovement direction) {
+        useReportedUnit(VERTICAL_ONLY);
+
+        assertThrows(DaikinCommandRejectedException.class,
+                () -> dataTransportService.setCurrentFanDirection(direction));
+
+        verify(onectaConnectionClientMock, only()).getUnit(VERTICAL_ONLY);
+    }
+
+    @Test
+    public void fanDirectionIsRejectedWithoutFanControl() {
+        useReportedUnit(HEAT_PUMP);
+
+        assertThrows(DaikinCommandRejectedException.class,
+                () -> dataTransportService.setCurrentFanDirection(Enums.FanMovement.STOPPED));
+    }
+
+    @Test
+    public void unknownValuesAndInvalidTimestampsAreIgnored() {
+        useUnit("""
+                {"timestamp":"yesterday","managementPoints":[null,{"managementPointType":"climateControl",
+                  "operationMode":{"value":"turbo"}}]}""", Enums.ManagementPoint.CLIMATECONTROL);
+
+        assertTrue(dataTransportService.isAvailable());
+        assertNull(dataTransportService.getCurrentOperationMode());
+        assertNull(dataTransportService.getTimeStamp());
     }
 
     @Test
@@ -323,8 +387,8 @@ public class DataTransportServiceTest {
         when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
         dataTransportService.refreshUnit();
 
-        assertEquals(Enums.FanMovementHor.NOTAVAILABLE, dataTransportService.getCurrentFanDirectionHor());
-        assertEquals(Enums.FanMovementVer.NOTAVAILABLE, dataTransportService.getCurrentFanDirectionVer());
+        assertNull(dataTransportService.getCurrentFanDirectionHor());
+        assertNull(dataTransportService.getCurrentFanDirectionVer());
         assertNull(dataTransportService.getCurrentFanDirection());
     }
 
@@ -343,7 +407,7 @@ public class DataTransportServiceTest {
         dataTransportService = new DataTransportService("unit", Enums.ManagementPoint.CLIMATECONTROL,
                 () -> onectaConnectionClientMock);
 
-        assertThrows(IllegalStateException.class, () -> dataTransportService.setPowerOnOff(Enums.OnOff.ON));
+        assertThrows(DaikinCommandRejectedException.class, () -> dataTransportService.setPowerOnOff(Enums.OnOff.ON));
         verifyNoInteractions(onectaConnectionClientMock);
     }
 
@@ -353,7 +417,7 @@ public class DataTransportServiceTest {
                 {"managementPoints":[{"managementPointType":"climateControl","embeddedId":"climateControl"}]}""",
                 Enums.ManagementPoint.CLIMATECONTROL);
 
-        assertThrows(IllegalStateException.class, () -> dataTransportService.setCurrentTemperatureSet(20f));
+        assertThrows(DaikinCommandRejectedException.class, () -> dataTransportService.setCurrentTemperatureSet(20f));
         verify(onectaConnectionClientMock, only()).getUnit("unit");
     }
 
@@ -376,7 +440,14 @@ public class DataTransportServiceTest {
                   "fanControl":{"value":{"operationModes":{"heating":{"fanSpeed":{"currentMode":{"value":"fixed"}}}}}}
                 }]}""", Enums.ManagementPoint.CLIMATECONTROL);
 
-        assertEquals(Enums.FanSpeed.NOTAVAILABLE, dataTransportService.getCurrentFanspeed());
+        assertNull(dataTransportService.getCurrentFanspeed());
+    }
+
+    private void useReportedUnit(String unitId) {
+        when(onectaConnectionClientMock.getUnit(unitId)).thenReturn(onectaData.findById(unitId));
+        dataTransportService = new DataTransportService(unitId, Enums.ManagementPoint.CLIMATECONTROL,
+                () -> onectaConnectionClientMock);
+        dataTransportService.refreshUnit();
     }
 
     private void useUnit(String json, Enums.ManagementPoint managementPoint) {

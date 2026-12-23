@@ -32,8 +32,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
 import org.eclipse.jetty.client.HttpClient;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,12 +43,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openhab.binding.onecta.internal.api.dto.units.Unit;
+import org.openhab.binding.onecta.internal.exception.DaikinCommandRejectedException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationException;
 import org.openhab.binding.onecta.internal.exception.DaikinCommunicationForbiddenException;
+import org.openhab.binding.onecta.internal.exception.DaikinRateLimitException;
 import org.openhab.binding.onecta.internal.oauth2.auth.OAuthException;
 import org.openhab.binding.onecta.internal.oauth2.auth.OAuthTokenRefresher;
 import org.openhab.binding.onecta.internal.oauth2.auth.TransientOAuthException;
@@ -68,7 +73,7 @@ public class OnectaConnectionClientTest {
     private static final String HANDLE_A = "onecta:account:a";
     private static final String HANDLE_B = "onecta:account:b";
 
-    private record ServerResponse(int status, String body) {
+    private record ServerResponse(int status, String body, @Nullable String retryAfter) {
     }
 
     private record ReceivedRequest(String method, String path, String authorization, String body) {
@@ -77,6 +82,8 @@ public class OnectaConnectionClientTest {
     private @Mock @NonNullByDefault({}) HttpClient httpClientMock;
     private @Mock @NonNullByDefault({}) OAuthTokenRefresher tokenRefresher;
 
+    // starts close to the overflow, because System.nanoTime() may do so as well
+    private final AtomicLong nanoTime = new AtomicLong(Long.MAX_VALUE - TimeUnit.SECONDS.toNanos(30));
     private final HttpClient httpClient = new HttpClient();
     private final Queue<ServerResponse> responses = new ArrayDeque<>();
     private final List<ReceivedRequest> requests = new CopyOnWriteArrayList<>();
@@ -100,7 +107,7 @@ public class OnectaConnectionClientTest {
         lenient().when(httpClientMock.newRequest(anyString())).thenAnswer(
                 invocation -> httpClient.newRequest(serverUrl + URI.create(invocation.getArgument(0)).getPath()));
         lenient().when(tokenRefresher.getAccessTokenFromStorage(HANDLE_A)).thenReturn(Optional.of("tokenA"));
-        client = new OnectaConnectionClient(httpClientMock, tokenRefresher, HANDLE_A);
+        client = new OnectaConnectionClient(httpClientMock, tokenRefresher, HANDLE_A, nanoTime::get);
     }
 
     @AfterEach
@@ -171,7 +178,7 @@ public class OnectaConnectionClientTest {
     }
 
     @Test
-    public void requestIsRepeatedOnlyOnceWhenTheTokenIsRejectedAgain() {
+    public void requestIsRepeatedOnlyOnceWhenTheTokenIsRejectedAgain() throws Exception {
         respondWith(401, "");
         respondWith(401, "");
 
@@ -182,8 +189,8 @@ public class OnectaConnectionClientTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = { 400, 403, 429, 500 })
-    public void failedCommandIsReportedAndNotRepeated(int status) {
+    @ValueSource(ints = { 400, 403, 500 })
+    public void failedCommandIsReportedAndNotRepeated(int status) throws Exception {
         respondWith(status, "{\"message\":\"reason\"}");
 
         DaikinCommunicationException exception = assertThrows(DaikinCommunicationException.class,
@@ -192,8 +199,59 @@ public class OnectaConnectionClientTest {
         String message = String.valueOf(exception.getMessage());
         assertTrue(message.contains(String.valueOf(status)), message);
         assertTrue(message.contains("reason"), message);
+        assertEquals(status < 500, exception instanceof DaikinCommandRejectedException);
         assertEquals(1, requests.size());
         verify(tokenRefresher, never()).refreshToken(any());
+    }
+
+    @Test
+    public void rejectedPollIsNotARejectedCommand() {
+        respondWith(400, "");
+
+        DaikinCommunicationException exception = assertThrows(DaikinCommunicationException.class,
+                client::refreshUnitsData);
+
+        assertFalse(exception instanceof DaikinCommandRejectedException);
+    }
+
+    @Test
+    public void noRequestIsSentUntilTheRateLimitAllowsIt() throws Exception {
+        responses.add(new ServerResponse(429, "", "120"));
+        respondWith(200, "[{\"_id\":\"1\"}]");
+
+        assertEquals(2, assertThrows(DaikinRateLimitException.class, client::refreshUnitsData).getRetryAfterMinutes());
+        nanoTime.addAndGet(TimeUnit.SECONDS.toNanos(119));
+        assertThrows(DaikinRateLimitException.class,
+                () -> client.setPowerOnOff("unit", "climateControl", Enums.OnOff.ON));
+        assertEquals(1, requests.size());
+
+        nanoTime.addAndGet(TimeUnit.SECONDS.toNanos(1));
+        client.refreshUnitsData();
+
+        assertEquals(List.of("1"), unitIds(client));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = { "Wed, 21 Oct 2026 07:28:00 GMT" })
+    public void rateLimitWithoutUsableWaitingTimeBlocksForAMinute(@Nullable String retryAfter) throws Exception {
+        responses.add(new ServerResponse(429, "", retryAfter));
+        respondWith(200, "[]");
+
+        assertThrows(DaikinRateLimitException.class, client::refreshUnitsData);
+        nanoTime.addAndGet(TimeUnit.SECONDS.toNanos(59));
+        assertThrows(DaikinRateLimitException.class, client::refreshUnitsData);
+        nanoTime.addAndGet(TimeUnit.SECONDS.toNanos(1));
+
+        client.refreshUnitsData();
+    }
+
+    @Test
+    public void closeKeepsTheTokens() {
+        client.close();
+
+        verify(tokenRefresher).release(HANDLE_A);
+        verify(tokenRefresher, never()).removeTokensFromStorage(any());
     }
 
     @Test
@@ -210,7 +268,7 @@ public class OnectaConnectionClientTest {
     }
 
     @Test
-    public void connectionFailureDoesNotTriggerATokenRefresh() {
+    public void connectionFailureDoesNotTriggerATokenRefresh() throws Exception {
         server.stop(0);
 
         DaikinCommunicationException exception = assertThrows(DaikinCommunicationException.class,
@@ -244,7 +302,7 @@ public class OnectaConnectionClientTest {
     }
 
     @Test
-    public void unpairedAccountIsReportedWithoutARequest() {
+    public void unpairedAccountIsReportedWithoutARequest() throws Exception {
         when(tokenRefresher.getAccessTokenFromStorage(HANDLE_A)).thenReturn(Optional.empty());
 
         assertThrows(DaikinCommunicationForbiddenException.class, client::refreshUnitsData);
@@ -253,7 +311,7 @@ public class OnectaConnectionClientTest {
     }
 
     @Test
-    public void temporaryTokenFailureIsNotReportedAsMissingAuthorization() {
+    public void temporaryTokenFailureIsNotReportedAsMissingAuthorization() throws Exception {
         when(tokenRefresher.getAccessTokenFromStorage(HANDLE_A))
                 .thenThrow(new TransientOAuthException("offline", new IOException()));
 
@@ -264,7 +322,7 @@ public class OnectaConnectionClientTest {
     }
 
     @Test
-    public void rejectedRefreshTokenIsReportedAsMissingAuthorization() {
+    public void rejectedRefreshTokenIsReportedAsMissingAuthorization() throws Exception {
         respondWith(401, "");
         doThrow(new OAuthException("invalid_grant")).when(tokenRefresher).refreshToken(HANDLE_A);
 
@@ -275,7 +333,7 @@ public class OnectaConnectionClientTest {
      * Enqueues a response. The status 0 blocks the request until the end of the test.
      */
     private void respondWith(int status, String body) {
-        responses.add(new ServerResponse(status, body));
+        responses.add(new ServerResponse(status, body, null));
     }
 
     private void handle(HttpExchange exchange) throws IOException {
@@ -294,6 +352,10 @@ public class OnectaConnectionClientTest {
                 return;
             }
             byte[] body = response.body().getBytes(StandardCharsets.UTF_8);
+            String retryAfter = response.retryAfter();
+            if (retryAfter != null) {
+                exchange.getResponseHeaders().add("Retry-After", retryAfter);
+            }
             exchange.sendResponseHeaders(response.status(), body.length == 0 ? -1 : body.length);
             exchange.getResponseBody().write(body);
         }

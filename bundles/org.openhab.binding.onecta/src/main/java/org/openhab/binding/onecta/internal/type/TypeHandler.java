@@ -14,12 +14,17 @@ package org.openhab.binding.onecta.internal.type;
 
 import java.time.ZonedDateTime;
 
+import javax.measure.Quantity;
+import javax.measure.Unit;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.openhab.binding.onecta.internal.api.Enums;
 import org.openhab.core.library.types.DateTimeType;
-import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
+import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.types.StringType;
+import org.openhab.core.library.unit.SIUnits;
 import org.openhab.core.types.State;
 import org.openhab.core.types.UnDefType;
 
@@ -44,11 +49,15 @@ public class TypeHandler {
         return value == null ? UnDefType.UNDEF : new StringType(value.name());
     }
 
-    public static State decimalType(@Nullable Number value) {
-        if (value == null) {
-            return UnDefType.UNDEF;
-        }
-        return new DecimalType(value);
+    public static <Q extends Quantity<Q>> State quantityType(@Nullable Number value, Unit<Q> unit) {
+        return value == null ? UnDefType.UNDEF : new QuantityType<>(value, unit);
+    }
+
+    /**
+     * @param value a temperature in °C, which is the only unit used by Onecta
+     */
+    public static State temperature(@Nullable Number value) {
+        return quantityType(value, SIUnits.CELSIUS);
     }
 
     public static State dateTimeType(@Nullable ZonedDateTime value) {
@@ -58,11 +67,12 @@ public class TypeHandler {
         return new DateTimeType(value);
     }
 
+    /**
+     * @param value the value used by the Onecta API
+     */
     public static State onOffType(@Nullable String value) {
-        if (value == null) {
-            return UnDefType.UNDEF;
-        }
-        return OnOffType.from(value);
+        Enums.OnOff onOff = Enums.OnOff.fromValue(value);
+        return onOff == null ? UnDefType.UNDEF : OnOffType.from(onOff == Enums.OnOff.ON);
     }
 
     public static State onOffType(@Nullable Boolean value) {

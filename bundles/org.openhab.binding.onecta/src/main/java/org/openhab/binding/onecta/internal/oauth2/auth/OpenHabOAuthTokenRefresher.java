@@ -41,16 +41,24 @@ public final class OpenHabOAuthTokenRefresher implements OAuthTokenRefresher {
     }
 
     @Override
-    public void refreshToken(String serviceHandle) {
+    public void refreshToken(String serviceHandle) throws OAuthException {
         OAuthClientService clientService = oauthFactory.getOAuthClientService(serviceHandle);
         if (clientService == null) {
             throw new OAuthException("The account is not paired.");
         }
-        execute(clientService::refreshToken);
+        try {
+            execute(clientService::refreshToken);
+        } catch (TransientOAuthException e) {
+            if (e.getCause() instanceof org.openhab.core.auth.client.oauth2.OAuthException
+                    && !hasRefreshToken(clientService)) {
+                throw new OAuthException("There is no refresh token.", e);
+            }
+            throw e;
+        }
     }
 
     @Override
-    public Optional<String> getAccessTokenFromStorage(String serviceHandle) {
+    public Optional<String> getAccessTokenFromStorage(String serviceHandle) throws OAuthException {
         OAuthClientService clientService = oauthFactory.getOAuthClientService(serviceHandle);
         if (clientService == null) {
             return Optional.empty();
@@ -59,7 +67,12 @@ public final class OpenHabOAuthTokenRefresher implements OAuthTokenRefresher {
         return tokenResponse == null ? Optional.empty() : Optional.ofNullable(tokenResponse.getAccessToken());
     }
 
-    private @Nullable AccessTokenResponse execute(TokenRequest request) {
+    private boolean hasRefreshToken(OAuthClientService clientService) throws OAuthException {
+        AccessTokenResponse tokenResponse = execute(clientService::getAccessTokenResponse);
+        return tokenResponse != null && tokenResponse.getRefreshToken() != null;
+    }
+
+    private @Nullable AccessTokenResponse execute(TokenRequest request) throws OAuthException {
         try {
             return request.execute();
         } catch (org.openhab.core.auth.client.oauth2.OAuthException e) {
@@ -77,6 +90,11 @@ public final class OpenHabOAuthTokenRefresher implements OAuthTokenRefresher {
     @Override
     public void removeTokensFromStorage(String serviceHandle) {
         oauthFactory.deleteServiceAndAccessToken(serviceHandle);
+    }
+
+    @Override
+    public void release(String serviceHandle) {
+        oauthFactory.ungetOAuthService(serviceHandle);
     }
 
     @FunctionalInterface
