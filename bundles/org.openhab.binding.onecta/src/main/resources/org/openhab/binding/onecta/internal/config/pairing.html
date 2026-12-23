@@ -39,18 +39,18 @@
                     <!-- NO BRIDGE -->
                     <!-- ERROR MESSAGE -->
 
-                    <form action="/onecta/forwardToLogin">
+                    <form action="/onecta/forwardToLogin" method="post">
                     	<div class="form-group">
                             <label>Redirect URI:</label>
-                    		<input type="text" class="form-control" id="returnUrl" name="returnUrl" value="<!-- redirect_uri -->" />
+                    		<input type="text" class="form-control" id="returnUrl" name="returnUrl" value="<!-- redirect_uri -->" required />
              		    </div>
 			            <div class="form-group">
                             <label for="clientId">Client ID:</label>
-                            <input type="text" class="form-control" id="clientId" name="clientId" placeholder="Enter your client ID" value="<!-- CLIENT ID -->" required />
+                            <input type="text" class="form-control" id="clientId" name="clientId" placeholder="Enter your client ID" required />
                         </div>
                         <div class="form-group">
                             <label for="clientSecret">Client Secret:</label>
-                            <input type="text" class="form-control" id="clientSecret" name="clientSecret" placeholder="Enter your client secret" value="<!-- CLIENT SECRET -->" required />
+                            <input type="text" class="form-control" id="clientSecret" name="clientSecret" placeholder="Enter your client secret" required />
                         </div>
                         <div class="form-group">
                             <label for="bridgeUid">Onecta Account thing:</label>

@@ -107,7 +107,7 @@ public class FailureServlet extends AbstractShowPageServlet {
             case OAUTH2_ERROR_TEMPORARY_UNAVAILABLE:
                 return "Authorization server temporarily unavailable.";
             default:
-                return "Unknown error code \"" + oauth2Error + "\".";
+                return "Unknown error code \"" + ServletUtil.escapeHtml(oauth2Error) + "\".";
         }
     }
 }

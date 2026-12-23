@@ -12,6 +12,9 @@
  */
 package org.openhab.binding.onecta.internal.oauth2.config.servlet;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.onecta.internal.oauth2.auth.OAuthException;
 import org.openhab.binding.onecta.internal.oauth2.config.OAuthAuthorizationHandler;
@@ -54,7 +57,8 @@ public final class ResultServlet extends AbstractRedirectionServlet {
         String error = request.getParameter(ERROR_PARAMETER_NAME);
         if (error != null) {
             logger.warn("Received error response: {}", error);
-            return "/onecta/failure?" + FailureServlet.OAUTH2_ERROR_PARAMETER_NAME + "=" + error;
+            return "/onecta/failure?" + FailureServlet.OAUTH2_ERROR_PARAMETER_NAME + "="
+                    + URLEncoder.encode(error, StandardCharsets.UTF_8);
         }
 
         String code = request.getParameter(CODE_PARAMETER_NAME);

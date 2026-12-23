@@ -47,6 +47,7 @@ import jakarta.servlet.http.HttpServletResponse;
 @NonNullByDefault
 public class PairingServletsTest {
 
+    private static final String SCRIPT = "<script>alert(1)</script>";
     private static final String LOGIN_URL = "https://idp.example.org/authorize";
 
     private @Mock @NonNullByDefault({}) ThingRegistry thingRegistry;
@@ -58,6 +59,7 @@ public class PairingServletsTest {
         Thing accountA = thing(THING_TYPE_BRIDGE, "onecta:account:a");
         Thing accountB = thing(THING_TYPE_BRIDGE, "onecta:account:b");
         Thing gateway = thing(THING_TYPE_GATEWAY, "onecta:gateway:a:unit");
+        lenient().when(request.getRequestURL()).thenReturn(new StringBuffer("https://openhab/onecta/pair"));
         lenient().when(thingRegistry.stream()).thenAnswer(invocation -> Stream.of(accountA, accountB, gateway));
     }
 
@@ -105,11 +107,64 @@ public class PairingServletsTest {
         assertTrue(renderPairingPage().contains("There is no Onecta Account thing yet"));
     }
 
+    @Test
+    public void authorizationIsNotStartedWithoutARedirectUri() {
+        requestLoginFor("onecta:account:a");
+
+        String destination = new ForwardToLoginServlet(authorizationHandler, thingRegistry)
+                .getRedirectionDestination(request);
+
+        assertEquals("/onecta/pair?missingRequestUrl=true", destination);
+        verifyNoInteractions(authorizationHandler);
+    }
+
+    @Test
+    public void credentialsInTheUrlAreNotAccepted() throws Exception {
+        HttpServletResponse response = mock(HttpServletResponse.class);
+
+        new ForwardToLoginServlet(authorizationHandler, thingRegistry).doGet(request, response);
+
+        verify(response).sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+        verifyNoInteractions(authorizationHandler);
+    }
+
+    @Test
+    public void pairingPageEscapesRequestData() throws Exception {
+        lenient().when(request.getParameter(anyString())).thenReturn(null);
+        when(request.getParameter(PairAccountServlet.ONGOING_AUTHORIZATION_IN_STEP1_EXPIRES_IN_MINUTES_PARAMETER_NAME))
+                .thenReturn(SCRIPT);
+        when(request.getRequestURL()).thenReturn(new StringBuffer("https://openhab/\"" + SCRIPT + "/pair"));
+
+        String page = renderPairingPage();
+
+        assertFalse(page.contains(SCRIPT), page);
+        assertEquals(2, page.split("&lt;script&gt;", -1).length - 1, page);
+    }
+
+    @Test
+    public void failurePageEscapesTheErrorCode() throws Exception {
+        ResourceLoader resourceLoader = mock(ResourceLoader.class);
+        when(resourceLoader.loadResourceAsString("failure.html")).thenReturn("<!-- ERROR MESSAGE TEXT -->");
+        when(request.getParameter(FailureServlet.OAUTH2_ERROR_PARAMETER_NAME)).thenReturn(SCRIPT);
+
+        String page = new FailureServlet(resourceLoader).handleGetRequest(request, mock(HttpServletResponse.class));
+
+        assertFalse(page.contains(SCRIPT), page);
+        assertTrue(page.contains("&lt;script&gt;"), page);
+    }
+
+    @Test
+    public void errorCodeIsEncodedInTheRedirection() {
+        when(request.getParameter(ResultServlet.ERROR_PARAMETER_NAME)).thenReturn("a&b=c\r\nd");
+
+        assertEquals("/onecta/failure?oauth2Error=a%26b%3Dc%0D%0Ad",
+                new ResultServlet(authorizationHandler).getRedirectionDestination(request));
+    }
+
     private String renderPairingPage() throws Exception {
         ResourceLoader resourceLoader = mock(ResourceLoader.class);
-        when(resourceLoader.loadResourceAsString("pairing.html"))
-                .thenReturn("<!-- NO BRIDGE --><select><!-- BRIDGE OPTIONS --></select>");
-        when(request.getRequestURL()).thenReturn(new StringBuffer("https://openhab/onecta/pair"));
+        when(resourceLoader.loadResourceAsString("pairing.html")).thenReturn(
+                "<!-- NO BRIDGE --><!-- ERROR MESSAGE --><!-- redirect_uri --><select><!-- BRIDGE OPTIONS --></select>");
         return new PairAccountServlet(resourceLoader, thingRegistry).handleGetRequest(request,
                 mock(HttpServletResponse.class));
     }

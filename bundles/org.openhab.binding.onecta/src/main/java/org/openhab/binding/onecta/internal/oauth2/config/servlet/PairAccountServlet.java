@@ -14,7 +14,6 @@ package org.openhab.binding.onecta.internal.oauth2.config.servlet;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -33,9 +32,6 @@ import jakarta.servlet.http.HttpServletResponse;
 public final class PairAccountServlet extends AbstractShowPageServlet {
     private static final long serialVersionUID = 6565378471951635420L;
 
-    public static final String CLIENT_ID_PARAMETER_NAME = "clientId";
-    public static final String CLIENT_SECRET_PARAMETER_NAME = "clientSecret";
-
     public static final String MISSING_CLIENT_ID_PARAMETER_NAME = "missingClientId";
     public static final String MISSING_CLIENT_SECRET_PARAMETER_NAME = "missingClientSecret";
     public static final String UNKNOWN_BRIDGE_PARAMETER_NAME = "unknownBridge";
@@ -47,8 +43,6 @@ public final class PairAccountServlet extends AbstractShowPageServlet {
 
     private static final String PAIR_ACCOUNT_SKELETON = "pairing.html";
 
-    private static final String CLIENT_ID_PLACEHOLDER = "<!-- CLIENT ID -->";
-    private static final String CLIENT_SECRET_PLACEHOLDER = "<!-- CLIENT SECRET -->";
     private static final String BRIDGE_OPTIONS_PLACEHOLDER = "<!-- BRIDGE OPTIONS -->";
     private static final String NO_BRIDGE_PLACEHOLDER = "<!-- NO BRIDGE -->";
     private static final String ERROR_MESSAGE_PLACEHOLDER = "<!-- ERROR MESSAGE -->";
@@ -72,7 +66,6 @@ public final class PairAccountServlet extends AbstractShowPageServlet {
     protected String handleGetRequest(HttpServletRequest request, HttpServletResponse response)
             throws OnectaHttpException, IOException {
         String skeleton = getResourceLoader().loadResourceAsString(PAIR_ACCOUNT_SKELETON);
-        skeleton = renderClientIdAndClientSecret(request, skeleton);
         skeleton = renderBridges(skeleton);
         skeleton = renderErrorMessage(request, skeleton);
         skeleton = renderRedirectUri(request, skeleton);
@@ -90,19 +83,12 @@ public final class PairAccountServlet extends AbstractShowPageServlet {
     }
 
     private String renderRedirectUri(HttpServletRequest request, String skeleton) {
-        return skeleton.replace(REDIRECT_URI_PLACEHOLDER, deriveRedirectUri(request.getRequestURL().toString()));
+        return skeleton.replace(REDIRECT_URI_PLACEHOLDER,
+                ServletUtil.escapeHtml(deriveRedirectUri(request.getRequestURL().toString())));
     }
 
     private String deriveRedirectUri(String requestUrl) {
         return requestUrl.replace("pair", "result");
-    }
-
-    private String renderClientIdAndClientSecret(HttpServletRequest request, String skeleton) {
-        String prefilledClientId = Objects.requireNonNullElse(request.getParameter(CLIENT_ID_PARAMETER_NAME), "");
-        String prefilledClientSecret = Objects.requireNonNullElse(request.getParameter(CLIENT_SECRET_PARAMETER_NAME),
-                "");
-        return skeleton.replace(CLIENT_ID_PLACEHOLDER, prefilledClientId).replace(CLIENT_SECRET_PLACEHOLDER,
-                prefilledClientSecret);
     }
 
     private String renderErrorMessage(HttpServletRequest request, String skeleton) {
@@ -129,7 +115,7 @@ public final class PairAccountServlet extends AbstractShowPageServlet {
             } else {
                 return skeleton.replace(ERROR_MESSAGE_PLACEHOLDER,
                         "<div class=\"alert alert-danger\" role=\"alert\">There is an authorization ongoing at the moment. Please complete that authorization prior to starting a new one or try again in "
-                                + minutesUntilExpiry + " minutes.</div>");
+                                + ServletUtil.escapeHtml(minutesUntilExpiry) + " minutes.</div>");
             }
         } else if (ServletUtil.isParameterEnabled(request, NO_ONGOING_AUTHORIZATION_IN_STEP2_PARAMETER_NAME)) {
             return skeleton.replace(ERROR_MESSAGE_PLACEHOLDER,

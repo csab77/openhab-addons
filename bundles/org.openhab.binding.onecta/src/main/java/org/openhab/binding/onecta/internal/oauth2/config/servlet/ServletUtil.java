@@ -15,11 +15,13 @@ package org.openhab.binding.onecta.internal.oauth2.config.servlet;
 import static org.openhab.binding.onecta.internal.constants.OnectaBridgeConstants.THING_TYPE_BRIDGE;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingRegistry;
 import org.openhab.core.thing.ThingUID;
+import org.openhab.core.util.StringUtils;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -53,6 +55,13 @@ public final class ServletUtil {
         } else {
             return parameterValue;
         }
+    }
+
+    /**
+     * Escapes a text for the use in HTML content and attributes.
+     */
+    public static String escapeHtml(String text) {
+        return Objects.requireNonNull(StringUtils.escapeXml(text));
     }
 
     /**

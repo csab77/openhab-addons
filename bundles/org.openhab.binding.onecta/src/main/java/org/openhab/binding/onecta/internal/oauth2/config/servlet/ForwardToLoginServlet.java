@@ -12,6 +12,7 @@
  */
 package org.openhab.binding.onecta.internal.oauth2.config.servlet;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
@@ -25,7 +26,9 @@ import org.openhab.core.thing.ThingRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Servlet gathers and processes required information to perform an authorization with the Onecta service
@@ -60,6 +63,24 @@ public final class ForwardToLoginServlet extends AbstractRedirectionServlet {
         this.thingRegistry = thingRegistry;
     }
 
+    /**
+     * The credentials are only accepted in the body of a POST request, because URLs end up in browser histories and
+     * proxy logs.
+     */
+    @Override
+    protected void doGet(@Nullable HttpServletRequest request, @Nullable HttpServletResponse response)
+            throws ServletException, IOException {
+        if (response != null) {
+            response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+        }
+    }
+
+    @Override
+    protected void doPost(@Nullable HttpServletRequest request, @Nullable HttpServletResponse response)
+            throws ServletException, IOException {
+        super.doGet(request, response);
+    }
+
     @Override
     protected String getRedirectionDestination(HttpServletRequest request) {
         String clientId = request.getParameter(CLIENT_ID_PARAMETER_NAME);
@@ -85,6 +106,11 @@ public final class ForwardToLoginServlet extends AbstractRedirectionServlet {
             return getErrorRedirectionUrl(PairAccountServlet.UNKNOWN_BRIDGE_PARAMETER_NAME);
         }
 
+        // Check this before the authorization begins, otherwise it would block all further attempts
+        if (requestUrl == null || requestUrl.isBlank()) {
+            return getErrorRedirectionUrl(PairAccountServlet.MISSING_REQUEST_URL_PARAMETER_NAME);
+        }
+
         try {
             authorizationHandler.beginAuthorization(clientId, clientSecret, bridgeUid);
         } catch (OngoingAuthorizationException e) {
@@ -92,12 +118,8 @@ public final class ForwardToLoginServlet extends AbstractRedirectionServlet {
             return getErrorRedirectUrlWithExpiryTime(e.getOngoingAuthorizationExpiryTimestamp());
         }
 
-        if (requestUrl == null) {
-            return getErrorRedirectionUrl(PairAccountServlet.MISSING_REQUEST_URL_PARAMETER_NAME);
-        }
-
         try {
-            return authorizationHandler.getAuthorizationUrl(deriveRedirectUri(requestUrl.toString()));
+            return authorizationHandler.getAuthorizationUrl(deriveRedirectUri(requestUrl.strip()));
         } catch (NoOngoingAuthorizationException e) {
             logger.warn(
                     "Failed to create authorization URL: There was no ongoing authorization although we just started one.");
