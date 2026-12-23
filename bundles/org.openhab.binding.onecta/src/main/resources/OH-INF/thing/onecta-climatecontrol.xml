@@ -759,6 +759,9 @@
 				<option value="COLD">Cooling</option>
 				<option value="HEAT">Heating</option>
 				<option value="FAN">Fan only</option>
+				<option value="HUMIDIFIER">Humidifier</option>
+				<option value="HEATDAY">Heating (day)</option>
+				<option value="HEATNIGHT">Heating (night)</option>
 			</options>
 		</state>
 	</channel-type>

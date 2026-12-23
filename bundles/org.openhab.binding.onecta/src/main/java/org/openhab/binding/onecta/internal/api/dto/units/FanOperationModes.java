@@ -47,16 +47,4 @@ public class FanOperationModes {
     public FanOnlyClass getCooling() {
         return cooling;
     }
-
-    public FanOnlyClass getAuto() {
-        return auto;
-    }
-
-    public FanOnlyClass getDry() {
-        return dry;
-    }
-
-    public FanOnlyClass getFanOnly() {
-        return fanOnly;
-    }
 }

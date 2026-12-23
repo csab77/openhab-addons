@@ -20,10 +20,6 @@ public class CommandInteger {
 
     public String path;
 
-    public CommandInteger(Integer value) {
-        this.value = value;
-    }
-
     public CommandInteger(Integer value, String path) {
         this.value = value;
         this.path = path;

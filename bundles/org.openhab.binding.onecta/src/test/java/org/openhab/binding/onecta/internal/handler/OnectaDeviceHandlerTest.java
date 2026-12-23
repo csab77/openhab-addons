@@ -21,6 +21,7 @@ import static org.openhab.binding.onecta.internal.constants.OnectaClimateControl
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -61,7 +62,7 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
     private OnectaDeviceHandler createInitializedHandler(JsonObject unit) {
         unitReports(unit);
         OnectaDeviceHandler handler = createHandler(THING_TYPE_CLIMATECONTROL, OnectaDeviceHandler::new,
-                unit.get("_id").getAsString());
+                unit.get("id").getAsString());
         handler.initialize();
         return handler;
     }
@@ -384,6 +385,28 @@ public class OnectaDeviceHandlerTest extends AbstractHandlerTest {
         handler.refreshDevice();
         sendCommand(handler, CHANNEL_AC_POWER, OnOffType.ON);
         verify(connectionClient).setPowerOnOff(any(), any(), any());
+    }
+
+    /**
+     * The gas boiler has separate setpoints for day and night.
+     */
+    @ParameterizedTest
+    @CsvSource({ "heatingDay, HEATDAY, 21 °C", "heatingNight, HEATNIGHT, 17 °C" })
+    public void setpointOfTheGasBoilerDependsOnTheTimeOfDay(String mode, String expectedMode, String expectedSetpoint) {
+        JsonObject unit = unitWithOperationMode(UNIT_VERTICAL_SWING, mode);
+        JsonObject operationModes = managementPoint(unit, CLIMATE_CONTROL).getAsJsonObject("temperatureControl")
+                .getAsJsonObject("value").getAsJsonObject("operationModes");
+        for (String operationMode : List.of("heatingDay", "heatingNight")) {
+            JsonObject settings = operationModes.getAsJsonObject("heating").deepCopy();
+            settings.getAsJsonObject("setpoints").getAsJsonObject("roomTemperature").addProperty("value",
+                    "heatingDay".equals(operationMode) ? 21 : 17);
+            operationModes.add(operationMode, settings);
+        }
+
+        createInitializedHandler(unit);
+
+        assertEquals(new StringType(expectedMode), updatedStates().get(CHANNEL_AC_OPERATIONMODE));
+        assertEquals(new QuantityType<>(expectedSetpoint), updatedStates().get(CHANNEL_AC_TEMP));
     }
 
     @Test

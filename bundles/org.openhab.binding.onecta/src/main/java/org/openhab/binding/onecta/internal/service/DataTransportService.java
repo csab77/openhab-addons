@@ -168,10 +168,6 @@ public class DataTransportService {
         return unit == null ? null : unit.getReceivedAt();
     }
 
-    public Enums.ManagementPoint getManagementPointType() {
-        return managementPointType;
-    }
-
     private @Nullable ManagementPoint getManagementPoint(Enums.ManagementPoint managementPoint) {
         Unit unit = this.unit;
         return unit == null ? null : unit.findManagementPointsByType(managementPoint.getValue());

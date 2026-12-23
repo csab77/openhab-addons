@@ -18,12 +18,9 @@ package org.openhab.binding.onecta.internal.api.dto.units;
 public class ManagementPoint {
     private String embeddedId;
     private String managementPointType;
-    private String managementPointSubType;
-    private String managementPointCategory;
     private GatewaySubValueBoolean daylightSavingTimeEnabled;
     private GatewaySubValueString errorCode;
     private GatewaySubValueString firmwareVersion;
-    private GatewaySubValueBoolean isFirmwareUpdateSupported;
     private GatewaySubValueBoolean isInErrorState;
     private GatewaySubValueBoolean ledEnabled;
     private GatewaySubValueString ipAddress;
@@ -48,9 +45,7 @@ public class ManagementPoint {
     private Name name;
     private GatewaySubValueString onOffMode;
     private GatewaySubValueString operationMode;
-    private GatewaySubValueString outdoorSilentMode;
     private GatewaySubValueString powerfulMode;
-    private GatewaySubValueBoolean isPowerfulModeActive;
     private SensoryData sensoryData;
     private GatewaySubValueString streamerMode;
     private TemperatureControl temperatureControl;
@@ -63,14 +58,6 @@ public class ManagementPoint {
         return managementPointType;
     }
 
-    public String getManagementPointSubType() {
-        return managementPointSubType;
-    }
-
-    public String getManagementPointCategory() {
-        return managementPointCategory;
-    }
-
     public GatewaySubValueBoolean getDaylightSavingTimeEnabled() {
         return daylightSavingTimeEnabled;
     }
@@ -81,10 +68,6 @@ public class ManagementPoint {
 
     public GatewaySubValueString getFirmwareVersion() {
         return firmwareVersion;
-    }
-
-    public GatewaySubValueBoolean getIsFirmwareUpdateSupported() {
-        return isFirmwareUpdateSupported;
     }
 
     public GatewaySubValueBoolean getIsInErrorState() {
@@ -179,16 +162,8 @@ public class ManagementPoint {
         return setpointMode;
     }
 
-    public GatewaySubValueString getOutdoorSilentMode() {
-        return outdoorSilentMode;
-    }
-
     public GatewaySubValueString getPowerfulMode() {
         return powerfulMode;
-    }
-
-    public GatewaySubValueBoolean getIsPowerfulModeActive() {
-        return isPowerfulModeActive;
     }
 
     public SensoryData getSensoryData() {

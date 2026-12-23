@@ -83,6 +83,7 @@ public class OnectaConnectionClient {
     private final LongSupplier nanoTime;
     // set after Onecta reported that the rate limit is exceeded
     private volatile @Nullable Long blockedUntil;
+    private volatile int rateLimitGeneration;
 
     /**
      * Creates a new {@link OnectaConnectionClient}.
@@ -118,8 +119,18 @@ public class OnectaConnectionClient {
      * Ends the waiting time after an exceeded rate limit, because the limit applies to the application that was used
      * for the pairing.
      */
-    public void resetRateLimit() {
+    public synchronized void resetRateLimit() {
+        rateLimitGeneration++;
         blockedUntil = null;
+    }
+
+    /**
+     * @param generation the generation at the start of the request, which may have used a former application
+     */
+    private synchronized void block(Duration duration, int generation) {
+        if (generation == rateLimitGeneration) {
+            blockedUntil = nanoTime.getAsLong() + duration.toNanos();
+        }
     }
 
     /**
@@ -174,6 +185,7 @@ public class OnectaConnectionClient {
      * request is repeated once. No other failure leads to a repetition.
      */
     private String send(HttpMethod method, String url, @Nullable String body) throws DaikinCommunicationException {
+        int generation = rateLimitGeneration;
         Response response = sendOnce(method, url, body);
         if (response.status() == HttpStatus.UNAUTHORIZED_401) {
             logger.debug("The access token was rejected, refreshing it.");
@@ -187,7 +199,7 @@ public class OnectaConnectionClient {
             return response.body();
         }
         if (response.status() == HttpStatus.TOO_MANY_REQUESTS_429) {
-            blockedUntil = nanoTime.getAsLong() + response.retryAfter().toNanos();
+            block(response.retryAfter(), generation);
             throw new DaikinRateLimitException(response.retryAfter());
         }
         String message = "Onecta responded with HTTP status %d: %s".formatted(response.status(),

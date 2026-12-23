@@ -37,9 +37,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
+ * The {@link DeviceDiscoveryService} discovers the units of an Onecta account.
  *
  * @author Alexander Drent - Initial contribution
- *
  */
 @Component(scope = ServiceScope.PROTOTYPE, service = DeviceDiscoveryService.class)
 @NonNullByDefault

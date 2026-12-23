@@ -32,11 +32,9 @@ public class CommandsTest {
     public void commandsAreSerialized() {
         // The binding sends commands serialized with Gson (OnectaConnectionClient), which omits null fields
         Gson mapper = new Gson();
-        assertEquals("{\"value\":25.5}", mapper.toJson(new CommandFloat(25.5f)));
         assertEquals("{\"value\":25.5,\"path\":\"Sample context\"}",
                 mapper.toJson(new CommandFloat(25.5f, "Sample context")));
 
-        assertEquals("{\"value\":25}", mapper.toJson(new CommandInteger(25)));
         assertEquals("{\"value\":25,\"path\":\"Sample context\"}",
                 mapper.toJson(new CommandInteger(25, "Sample context")));
 

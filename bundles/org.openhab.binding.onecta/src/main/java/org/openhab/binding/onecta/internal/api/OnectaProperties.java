@@ -18,8 +18,7 @@ import org.openhab.binding.onecta.internal.api.dto.commands.CommandInteger;
 import org.openhab.binding.onecta.internal.api.dto.commands.CommandString;
 
 /**
- * The {@link OnectaProperties} class defines common constants, which are
- * used across the whole binding.
+ * The {@link OnectaProperties} class provides the URLs and the bodies of the requests to Onecta.
  *
  * @author Alexander Drent - Initial contribution
  */

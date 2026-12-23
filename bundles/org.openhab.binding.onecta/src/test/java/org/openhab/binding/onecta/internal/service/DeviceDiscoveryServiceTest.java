@@ -157,7 +157,7 @@ public class DeviceDiscoveryServiceTest {
     @Test
     public void unitWithoutIdDoesNotStopDiscovery() {
         JsonObject unitWithoutId = findUnit(UNIT_WITHOUT_NAMES).deepCopy();
-        unitWithoutId.remove("_id");
+        unitWithoutId.remove("id");
         when(bridgeHandlerMock.getUnits()).thenReturn(
                 List.of(Objects.requireNonNull(new Gson().fromJson(unitWithoutId, Unit.class)), unit(REGULAR_UNIT)));
 
@@ -224,7 +224,7 @@ public class DeviceDiscoveryServiceTest {
 
     private JsonObject findUnit(String unitId) {
         for (JsonElement unit : units) {
-            if (unitId.equals(unit.getAsJsonObject().get("_id").getAsString())) {
+            if (unitId.equals(unit.getAsJsonObject().get("id").getAsString())) {
                 return unit.getAsJsonObject();
             }
         }

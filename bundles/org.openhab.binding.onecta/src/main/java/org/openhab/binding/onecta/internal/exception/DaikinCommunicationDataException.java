@@ -27,10 +27,6 @@ public class DaikinCommunicationDataException extends DaikinCommunicationExcepti
         super(message);
     }
 
-    public DaikinCommunicationDataException(Throwable ex) {
-        super(ex);
-    }
-
     public DaikinCommunicationDataException(String message, Throwable cause) {
         super(message, cause);
     }

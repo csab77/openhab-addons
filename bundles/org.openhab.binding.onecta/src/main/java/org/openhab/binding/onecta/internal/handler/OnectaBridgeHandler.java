@@ -44,8 +44,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@link OnectaBridgeHandler} is responsible for handling commands, which are
- * sent to one of the channels.
+ * The {@link OnectaBridgeHandler} polls the units of an Onecta account and passes the data to the handlers of the
+ * units.
  *
  * @author Alexander Drent - Initial contribution
  */

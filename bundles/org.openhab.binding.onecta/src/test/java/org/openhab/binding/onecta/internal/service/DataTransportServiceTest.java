@@ -372,7 +372,7 @@ public class DataTransportServiceTest {
         JsonObject unitJson = null;
         for (int i = 0; i < rawData.size(); i++) {
             JsonObject candidate = rawData.get(i).getAsJsonObject();
-            if (unitId.equals(candidate.get("_id").getAsString())) {
+            if (unitId.equals(candidate.get("id").getAsString())) {
                 unitJson = candidate.deepCopy();
             }
         }

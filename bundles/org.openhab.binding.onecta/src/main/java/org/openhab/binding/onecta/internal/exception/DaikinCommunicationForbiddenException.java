@@ -27,10 +27,6 @@ public class DaikinCommunicationForbiddenException extends DaikinCommunicationEx
         super(message);
     }
 
-    public DaikinCommunicationForbiddenException(Throwable ex) {
-        super(ex);
-    }
-
     public DaikinCommunicationForbiddenException(String message, Throwable cause) {
         super(message, cause);
     }

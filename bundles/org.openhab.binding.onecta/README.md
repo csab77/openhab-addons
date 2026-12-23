@@ -72,7 +72,7 @@ If a heat pump has several heating zones, the binding only supports the first on
 | `basic#outdoor-temp`             | Number:Temperature   | R          | Outdoor temperature                                                                                                                                                     |
 | `basic#leaving-water-temp`       | Number:Temperature   | R          | Temperature of the leaving water (heat pumps only)                                                                                                                      |
 | `basic#humidity`                 | Number:Dimensionless | R          | Indoor humidity                                                                                                                                                         |
-| `basic#operation-mode`           | String               | RW         | Operation mode: `AUTO`, `DEHUMIDIFIER`, `COLD`, `HEAT`, `FAN`                                                                                                           |
+| `basic#operation-mode`           | String               | RW         | Operation mode: `AUTO`, `DEHUMIDIFIER`, `COLD`, `HEAT`, `FAN`, `HUMIDIFIER`, `HEATDAY`, `HEATNIGHT`, depending on the unit                                              |
 | `basic#fan-speed`                | String               | RW         | Fan speed: `AUTO`, `SILENCE`, `LEVEL_1`, `LEVEL_2`, `LEVEL_3`, `LEVEL_4`, `LEVEL_5`                                                                                     |
 | `basic#fan-dir-hor`              | String               | RW         | Horizontal swing: `STOPPED`, `SWING`                                                                                                                                    |
 | `basic#fan-dir-ver`              | String               | RW         | Vertical swing: `STOPPED`, `SWING`, `WINDNICE`, `FLOORHEATING`                                                                                                          |
@@ -91,24 +91,24 @@ Use Items with the unit °C for `basic#set-leaving-water-offset` and `basic#setp
 
 ### Channels of `domestic-hot-water-tank`
 
-| Channel                        | Type               | Read/Write | Description                                                  |
-|--------------------------------|--------------------|------------|--------------------------------------------------------------|
-| `basic#power`                  | Switch             | RW         | Switches the hot water tank on and off                       |
-| `basic#error-code`             | String             | R          | Error code                                                   |
-| `basic#is-holiday-mode-active` | Switch             | R          | The holiday mode is active                                   |
-| `basic#is-in-error-state`      | Switch             | R          | The unit reports an error                                    |
-| `basic#is-in-warning-state`    | Switch             | R          | The unit reports a warning                                   |
-| `basic#is-in-installer-state`  | Switch             | R          | The unit is in the installer state                           |
-| `basic#is-in-emergency-state`  | Switch             | R          | The unit is in the emergency state                           |
-| `basic#powerful-mode`          | Switch             | RW         | Maximum power for a short time                               |
-| `basic#heatup-mode`            | String             | R          | Heat-up mode: `REHEATONLY`, `SCHEDULEONLY`, `REHEATSCHEDULE` |
-| `basic#tank-temperature`       | Number:Temperature | R          | Water temperature                                            |
-| `basic#operation-mode`         | String             | R          | Operation mode: `HEAT`                                       |
-| `basic#setpoint-mode`          | String             | R          | Setpoint mode: `FIXED`, `WEATHERDEPENDENT`                   |
-| `basic#setpoint-temp`          | Number:Temperature | RW         | Setpoint of the water temperature                            |
-| `basic#setpoint-temp-min`      | Number:Temperature | R          | Lowest possible setpoint                                     |
-| `basic#setpoint-temp-max`      | Number:Temperature | R          | Highest possible setpoint                                    |
-| `basic#setpoint-temp-step`     | Number:Temperature | R          | Step size of the setpoint                                    |
+| Channel                        | Type               | Read/Write | Description                                                                                                              |
+|--------------------------------|--------------------|------------|--------------------------------------------------------------------------------------------------------------------------|
+| `basic#power`                  | Switch             | RW         | Switches the hot water tank on and off                                                                                   |
+| `basic#error-code`             | String             | R          | Error code                                                                                                               |
+| `basic#is-holiday-mode-active` | Switch             | R          | The holiday mode is active                                                                                               |
+| `basic#is-in-error-state`      | Switch             | R          | The unit reports an error                                                                                                |
+| `basic#is-in-warning-state`    | Switch             | R          | The unit reports a warning                                                                                               |
+| `basic#is-in-installer-state`  | Switch             | R          | The unit is in the installer state                                                                                       |
+| `basic#is-in-emergency-state`  | Switch             | R          | The unit is in the emergency state                                                                                       |
+| `basic#powerful-mode`          | Switch             | RW         | Maximum power for a short time                                                                                           |
+| `basic#heatup-mode`            | String             | R          | Heat-up mode: `REHEATONLY`, `SCHEDULEONLY`, `REHEATSCHEDULE`, `SCHEDULEDREHEAT`                                          |
+| `basic#tank-temperature`       | Number:Temperature | R          | Water temperature                                                                                                        |
+| `basic#operation-mode`         | String             | R          | Operation mode: `HEAT`, `STANDBY`                                                                                        |
+| `basic#setpoint-mode`          | String             | R          | Setpoint mode: `FIXED`, `WEATHERDEPENDENT`, `WEATHERDEPENDENTHEATINGFIXEDCOOLING`, `WEATHERDEPENDENTCOOLINGFIXEDHEATING` |
+| `basic#setpoint-temp`          | Number:Temperature | RW         | Setpoint of the water temperature                                                                                        |
+| `basic#setpoint-temp-min`      | Number:Temperature | R          | Lowest possible setpoint                                                                                                 |
+| `basic#setpoint-temp-max`      | Number:Temperature | R          | Highest possible setpoint                                                                                                |
+| `basic#setpoint-temp-step`     | Number:Temperature | R          | Step size of the setpoint                                                                                                |
 
 ### Channels of `gateway`
 

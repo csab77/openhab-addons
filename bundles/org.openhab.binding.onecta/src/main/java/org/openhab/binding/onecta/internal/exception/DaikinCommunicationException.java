@@ -27,10 +27,6 @@ public class DaikinCommunicationException extends IOException {
         super(message);
     }
 
-    public DaikinCommunicationException(Throwable ex) {
-        super(ex);
-    }
-
     public DaikinCommunicationException(String message, Throwable cause) {
         super(message, cause);
     }

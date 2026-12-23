@@ -27,10 +27,8 @@ public interface OAuthAuthorizationHandler {
 
     /**
      * Begins the authorization process after the user provided client ID and client secret. An authorization of the
-     * same
-     * account that is still in progress is replaced. A previous successful authorization remains valid until the new
-     * one
-     * is completed.
+     * same account that is still in progress is replaced. A previous successful authorization remains valid until the
+     * new one is completed.
      *
      * @param clientId Client ID.
      * @param clientSecret Client secret.
