@@ -98,10 +98,13 @@ public class GoveeHandler extends BaseThingHandler {
     private final GoveeStateDescriptionProvider stateDescriptionProvider;
     private final List<Callable<Boolean>> taskQueue = new ArrayList<>();
 
-    private OnOffType lastSwitch = OnOffType.OFF;
-    private HSBType lastColor = new HSBType();
+    // Last published values, null if the next status response has to be published in any case
+    private @Nullable OnOffType lastSwitch;
+    private @Nullable HSBType lastColor;
+    private @Nullable Integer lastKelvin;
+    // Set by REFRESH, consumed by the thread which processes the status responses
+    private volatile boolean republishState;
 
-    private int lastKelvin;
     private int minKelvin;
     private int maxKelvin;
 
@@ -218,6 +221,7 @@ public class GoveeHandler extends BaseThingHandler {
             logger.debug("handleCommand({}, {})", channelUID, command);
 
             if (command instanceof RefreshType) {
+                republishState = true;
                 taskQueue.add(() -> triggerDeviceStatusRefresh());
             } else {
                 switch (channelUID.getId()) {
@@ -369,8 +373,15 @@ public class GoveeHandler extends BaseThingHandler {
 
         HSBType color = buildHSB(normalRGB, brightness, true);
 
+        if (republishState) {
+            republishState = false;
+            lastSwitch = null;
+            lastColor = null;
+            lastKelvin = null;
+        }
+
         logger.trace("Compare hsb old:{} to new:{}, switch old:{} to new:{}", lastColor, color, lastSwitch, sw);
-        if ((sw != lastSwitch) || !color.equals(lastColor)) {
+        if (sw != lastSwitch || !color.equals(lastColor)) {
             logger.trace("Update hsb old:{} to new:{}, switch old:{} to new:{}", lastColor, color, lastSwitch, sw);
             updateState(CHANNEL_COLOR, buildHSB(normalRGB, brightness, sw == OnOffType.ON));
             lastSwitch = sw;
@@ -378,7 +389,8 @@ public class GoveeHandler extends BaseThingHandler {
         }
 
         logger.trace("Compare kelvin old:{} to new:{}", lastKelvin, kelvin);
-        if (kelvin != lastKelvin) {
+        Integer previousKelvin = lastKelvin;
+        if (previousKelvin == null || kelvin != previousKelvin) {
             logger.trace("Update kelvin old:{} to new:{}", lastKelvin, kelvin);
             if (kelvin != 0) {
                 kelvin = Math.round(Math.min(maxKelvin, Math.max(minKelvin, kelvin)));
